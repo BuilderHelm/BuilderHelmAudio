@@ -1,0 +1,56 @@
+name: Cohere Transcribe 2 promotion gate
+
+on:
+  pull_request:
+    paths:
+      - "Scripts/CohereTranscribe2/**"
+      - "Sources/BuilderHelmAudio/Cohere*"
+      - "Sources/BuilderHelmAudio/AsrModel.swift"
+      - "Tests/BuilderHelmAudioTests/CohereTranscribe2Tests.swift"
+      - ".github/workflows/cohere-promotion.yml"
+  workflow_dispatch:
+    inputs:
+      verify_remote:
+        description: "Verify pinned SHA-256 digests against live Hugging Face SHA256SUMS"
+        required: false
+        default: true
+        type: boolean
+
+permissions:
+  contents: read
+
+concurrency:
+  group: cohere-promotion-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  candidate-smoke:
+    name: Candidate smoke & descriptor promotion gate
+    runs-on: macos-15
+    timeout-minutes: 25
+    env:
+      DEVELOPER_DIR: /Applications/Xcode_16.4.app/Contents/Developer
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Verify exporter scripts syntax
+        run: python3 -m py_compile Scripts/CohereTranscribe2/*.py
+
+      - name: Verify pinned descriptors & rollback registry
+        run: |
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" && "${{ inputs.verify_remote }}" != "false" ]]; then
+            python3 Scripts/CohereTranscribe2/promote_check.py --verify-remote --report build/cohere-provenance.md
+          else
+            python3 Scripts/CohereTranscribe2/promote_check.py --report build/cohere-provenance.md
+          fi
+
+      - name: Run Cohere Transcribe 2 Swift parity & unit tests
+        run: swift test -c release --filter "CohereTranscribe2Tests|ModelStoreTests|RuntimeSelectionTests"
+
+      - name: Upload provenance report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: cohere-provenance-${{ github.run_id }}
+          path: build/cohere-provenance.md

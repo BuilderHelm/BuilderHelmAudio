@@ -91,6 +91,14 @@ struct RuntimeSelection: Sendable {
             }
             return Self(architecture: .parakeetUnifiedEn, mode: .tdt, capabilities: .parakeetUnifiedRnnt, ctcConfiguration: nil)
         }
+        if architecture == .cohereTranscribe2 {
+            guard mode == .tdt, metadata.capabilities == .cohereTranscribe2, metadata.ctcConfiguration == nil,
+                  !metadata.supportedLanguages.isEmpty,
+                  Set(metadata.supportedLanguages).isSubset(of: CohereTokenizer.supportedLanguageSet) else {
+                throw BuilderHelmAudioError.invalidModelConfiguration("Cohere Transcribe 2 supports multilingual encoder-decoder text; CTC is unavailable")
+            }
+            return Self(architecture: .cohereTranscribe2, mode: .tdt, capabilities: .cohereTranscribe2, ctcConfiguration: nil)
+        }
         guard architecture == .parakeet110M else {
             throw BuilderHelmAudioError.unsupportedArchitecture(architecture.rawValue)
         }
@@ -109,7 +117,7 @@ struct RuntimeSelection: Sendable {
 }
 
 enum RuntimeFactory {
-    static func make(selection: RuntimeSelection, directory: URL, computeUnits: ComputeUnits,
+    static func make(selection: RuntimeSelection, directory: URL, model: AsrModel? = nil, computeUnits: ComputeUnits,
                      cache: URL) throws -> any AsrRuntime {
         switch selection.architecture {
         case .parakeetV3:
@@ -120,6 +128,8 @@ enum RuntimeFactory {
         case .parakeet110M:
             return try Parakeet110MRuntime(directory: directory, selection: selection,
                                           computeUnits: computeUnits.coreML, cache: cache)
+        case .cohereTranscribe2:
+            return try CohereTranscribeRuntime(directory: directory, model: model, computeUnits: computeUnits.coreML, cache: cache)
         default:
             throw BuilderHelmAudioError.unsupportedArchitecture(selection.architecture.rawValue)
         }

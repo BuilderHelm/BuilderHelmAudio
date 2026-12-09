@@ -123,7 +123,7 @@ public final class SpeechRecognizer: @unchecked Sendable {
         let selection = try RuntimeSelection.resolve(model: model, mode: mode)
         let runtime: any AsrRuntime
         do {
-            runtime = try RuntimeFactory.make(selection: selection, directory: directory, computeUnits: computeUnits,
+            runtime = try RuntimeFactory.make(selection: selection, directory: directory, model: model, computeUnits: computeUnits,
                                               cache: compiledModelsDirectory ?? ModelStore.defaultRoot
                                                 .appendingPathComponent("CompiledModels", isDirectory: true))
         } catch {

@@ -12,6 +12,9 @@ public struct AsrArchitecture: RawRepresentable, Hashable, Sendable {
     public static let parakeetUnifiedEn = Self(rawValue: "parakeet-unified-en-0.6b")
 
     public static let parakeet110M = Self(rawValue: "parakeet-tdt-ctc-110m")
+
+    /// Cohere Transcribe 2 (Nano 450M and 2.0 2.15B): fixed 35-second encoder + 512-slot external-KV FP16 decoder.
+    public static let cohereTranscribe2 = Self(rawValue: "cohere-transcribe-2")
 }
 
 /// Outputs and operations a model/runtime supports. TDT does not imply CTC or keyword support.
@@ -29,11 +32,14 @@ public struct AsrCapabilities: OptionSet, Hashable, Sendable {
     public static let rankedAlternatives = Self(rawValue: 1 << 6)
     /// RNN-T transcript (selected with `DecodingMode.tdt`, the transducer mode).
     public static let rnnt = Self(rawValue: 1 << 7)
+    /// Autoregressive encoder-decoder speech recognition (e.g. Cohere Transcribe 2).
+    public static let encoderDecoder = Self(rawValue: 1 << 8)
 
     static let parakeet110MTdt: Self = [.tdt, .ctc, .tokenTimestamps, .keywordSpotting]
     static let parakeet110MCtc: Self = [.ctc, .keywordSpotting]
     static let parakeetV3Tdt: Self = [.tdt, .tokenTimestamps, .wordTimestamps, .rankedAlternatives]
     static let parakeetUnifiedRnnt: Self = [.rnnt, .tokenTimestamps, .wordTimestamps]
+    static let cohereTranscribe2: Self = [.encoderDecoder]
 }
 
 /// Layout of one model's CTC frames. Vocabulary pieces omit the blank class.

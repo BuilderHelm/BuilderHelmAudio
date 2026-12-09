@@ -407,12 +407,188 @@ public struct AsrModel: Sendable, Hashable, CustomStringConvertible {
         architecture: .parakeetUnifiedEn, supportedLanguages: ["en"],
         capabilities: .parakeetUnifiedRnnt, ctcConfiguration: nil, files: [])
 
+    /// Cohere Transcribe 2 Nano (450M) with a weight-only per-channel INT8 encoder and shared FP16 decoder.
+    /// Offline multilingual speech recognition across 14 languages (default build for Apple Silicon).
+    public static let cohereTranscribe2Nano = AsrModel(
+        id: "cohere-transcribe-2-nano",
+        repository: "BuilderHelm/Cohere-Transcribe-2-Nano-CoreML",
+        version: "1.0.0",
+        revision: "90c9e5c253398ae571e672273754809ee43b0d4e",
+        architecture: .cohereTranscribe2,
+        supportedLanguages: CohereTokenizer.supportedLanguages,
+        capabilities: .cohereTranscribe2, ctcConfiguration: nil,
+        files: [
+            File(path: "Encoder.mlpackage/Data/com.apple.CoreML/model.mlmodel", size: 1_115_583,
+                 sha256: "0e4f5f663c01de2f5b550697c7b41b721817e868010c11e19c4765cacb35da81",
+                 repositoryPath: "NanoEncoderINT8.mlpackage/Data/com.apple.CoreML/model.mlmodel"),
+            File(path: "Encoder.mlpackage/Data/com.apple.CoreML/weights/weight.bin", size: 359_984_640,
+                 sha256: "134307e826ac00e1cfde1191de07194ad692e2b1a2017ed6969a850478c88b9b",
+                 repositoryPath: "NanoEncoderINT8.mlpackage/Data/com.apple.CoreML/weights/weight.bin"),
+            File(path: "Encoder.mlpackage/Manifest.json", size: 617,
+                 sha256: "865054fc34c9bd9cdf7bd37e7f93a4e8aa7deefca8484948a48778eb41425bb2",
+                 repositoryPath: "NanoEncoderINT8.mlpackage/Manifest.json"),
+            File(path: "Decoder.mlpackage/Data/com.apple.CoreML/model.mlmodel", size: 206_849,
+                 sha256: "41ac197dc0294688617916e73a90cf1a5d87a3458049ad0807f2f26a1adc6893",
+                 repositoryPath: "NanoDecoderFP16.mlpackage/Data/com.apple.CoreML/model.mlmodel"),
+            File(path: "Decoder.mlpackage/Data/com.apple.CoreML/weights/weight.bin", size: 168_116_160,
+                 sha256: "5d1ba87a46d2ebfd76bd48dff70d0c59d47793bc99f2bb22f1b3382d4fa4440c",
+                 repositoryPath: "NanoDecoderFP16.mlpackage/Data/com.apple.CoreML/weights/weight.bin"),
+            File(path: "Decoder.mlpackage/Manifest.json", size: 617,
+                 sha256: "73b91c931220bde24a8a14b6c9b1aff34993f3feca67d56ef2dd6716738bbef9",
+                 repositoryPath: "NanoDecoderFP16.mlpackage/Manifest.json"),
+            File(path: "config.json", size: 1_936,
+                 sha256: "257e3681520efc671c34dc065cb04efdb93cb0688ace7654ea2662e5ee506d95"),
+            File(path: "generation_config.json", size: 250,
+                 sha256: "66f1c7bee7c16a0ec29b660a9c178693aa3aebc527b5b49491eae5485f947bf4"),
+            File(path: "processor_config.json", size: 1_187,
+                 sha256: "c6b8badb39b4621af0348edf9c2fca088ff178d8b6e664933c5023ced493b773"),
+            File(path: "tokenizer.json", size: 1_816_684,
+                 sha256: "e1d0e811976d86979b8d4320d26b52c626b45588b1d9bb39846613bdb054fee5"),
+            File(path: "tokenizer_config.json", size: 4_238,
+                 sha256: "9acb489676f6933e83f121cb0974d1f055b283dca5b7bf7c99cc647c7942abc3"),
+        ],
+        variant: "int8")
+
+    /// Cohere Transcribe 2 Nano (450M) with an unquantized FP16 encoder and shared FP16 decoder.
+    public static let cohereTranscribe2NanoFp16 = AsrModel(
+        id: "cohere-transcribe-2-nano-fp16",
+        repository: "BuilderHelm/Cohere-Transcribe-2-Nano-CoreML",
+        version: "1.0.0",
+        revision: "90c9e5c253398ae571e672273754809ee43b0d4e",
+        architecture: .cohereTranscribe2,
+        supportedLanguages: CohereTokenizer.supportedLanguages,
+        capabilities: .cohereTranscribe2, ctcConfiguration: nil,
+        files: [
+            File(path: "Encoder.mlpackage/Data/com.apple.CoreML/model.mlmodel", size: 1_070_466,
+                 sha256: "f0a6d1be82f81161a8d53a826a797cfdb37cb3781b75f231d37e09202861659d",
+                 repositoryPath: "NanoEncoderFP16.mlpackage/Data/com.apple.CoreML/model.mlmodel"),
+            File(path: "Encoder.mlpackage/Data/com.apple.CoreML/weights/weight.bin", size: 717_361_600,
+                 sha256: "95e4664b8edfa01f925a8b7c6b55866e1f43e31eda9d2bee98a43258fb9d093d",
+                 repositoryPath: "NanoEncoderFP16.mlpackage/Data/com.apple.CoreML/weights/weight.bin"),
+            File(path: "Encoder.mlpackage/Manifest.json", size: 617,
+                 sha256: "c80711e19a0391c141a9e53581a3b5d3d45715bf65f4597c496601c1e90b799c",
+                 repositoryPath: "NanoEncoderFP16.mlpackage/Manifest.json"),
+            File(path: "Decoder.mlpackage/Data/com.apple.CoreML/model.mlmodel", size: 206_849,
+                 sha256: "41ac197dc0294688617916e73a90cf1a5d87a3458049ad0807f2f26a1adc6893",
+                 repositoryPath: "NanoDecoderFP16.mlpackage/Data/com.apple.CoreML/model.mlmodel"),
+            File(path: "Decoder.mlpackage/Data/com.apple.CoreML/weights/weight.bin", size: 168_116_160,
+                 sha256: "5d1ba87a46d2ebfd76bd48dff70d0c59d47793bc99f2bb22f1b3382d4fa4440c",
+                 repositoryPath: "NanoDecoderFP16.mlpackage/Data/com.apple.CoreML/weights/weight.bin"),
+            File(path: "Decoder.mlpackage/Manifest.json", size: 617,
+                 sha256: "73b91c931220bde24a8a14b6c9b1aff34993f3feca67d56ef2dd6716738bbef9",
+                 repositoryPath: "NanoDecoderFP16.mlpackage/Manifest.json"),
+            File(path: "config.json", size: 1_936,
+                 sha256: "257e3681520efc671c34dc065cb04efdb93cb0688ace7654ea2662e5ee506d95"),
+            File(path: "generation_config.json", size: 250,
+                 sha256: "66f1c7bee7c16a0ec29b660a9c178693aa3aebc527b5b49491eae5485f947bf4"),
+            File(path: "processor_config.json", size: 1_187,
+                 sha256: "c6b8badb39b4621af0348edf9c2fca088ff178d8b6e664933c5023ced493b773"),
+            File(path: "tokenizer.json", size: 1_816_684,
+                 sha256: "e1d0e811976d86979b8d4320d26b52c626b45588b1d9bb39846613bdb054fee5"),
+            File(path: "tokenizer_config.json", size: 4_238,
+                 sha256: "9acb489676f6933e83f121cb0974d1f055b283dca5b7bf7c99cc647c7942abc3"),
+        ],
+        variant: "fp16")
+
+    /// Cohere Transcribe 2 (2.15B) with a weight-only per-channel INT8 encoder (1.98 GB, fits Apple Neural Engine)
+    /// and shared 8-layer FP16 decoder. Offline multilingual speech recognition across 14 languages (default build).
+    public static let cohereTranscribe2 = AsrModel(
+        id: "cohere-transcribe-2",
+        repository: "BuilderHelm/Cohere-Transcribe-2-CoreML",
+        version: "1.0.0",
+        revision: "741a99bb4e85c314c70edcfb00e08119703b83ff",
+        architecture: .cohereTranscribe2,
+        supportedLanguages: CohereTokenizer.supportedLanguages,
+        capabilities: .cohereTranscribe2, ctcConfiguration: nil,
+        files: [
+            File(path: "Encoder.mlpackage/Data/com.apple.CoreML/model.mlmodel", size: 2_355_834,
+                 sha256: "9887f6a8bf9356c01a876cf20a98abd8226ad1b18ebf962df295df51d52f0eb0",
+                 repositoryPath: "Transcribe2EncoderINT8.mlpackage/Data/com.apple.CoreML/model.mlmodel"),
+            File(path: "Encoder.mlpackage/Data/com.apple.CoreML/weights/weight.bin", size: 1_979_195_648,
+                 sha256: "5a1c2a6396cd484847dd578864e16142de131e1f1cc5529f20c1dedab678c36e",
+                 repositoryPath: "Transcribe2EncoderINT8.mlpackage/Data/com.apple.CoreML/weights/weight.bin"),
+            File(path: "Encoder.mlpackage/Manifest.json", size: 617,
+                 sha256: "aa14af40a2a912e29a11712fc5900e641e4f96d440278ecad8c022c9ad3574d8",
+                 repositoryPath: "Transcribe2EncoderINT8.mlpackage/Manifest.json"),
+            File(path: "Decoder.mlpackage/Data/com.apple.CoreML/model.mlmodel", size: 412_946,
+                 sha256: "bab95125287df446ab05c10c7c6960734ec207bda78ad10fb1b6e8ebd4b11075",
+                 repositoryPath: "Transcribe2DecoderFP16.mlpackage/Data/com.apple.CoreML/model.mlmodel"),
+            File(path: "Decoder.mlpackage/Data/com.apple.CoreML/weights/weight.bin", size: 302_367_168,
+                 sha256: "fe6a7397edf57622591e45e86b83715cb057e18d5aa768ed6d531d410f987a07",
+                 repositoryPath: "Transcribe2DecoderFP16.mlpackage/Data/com.apple.CoreML/weights/weight.bin"),
+            File(path: "Decoder.mlpackage/Manifest.json", size: 617,
+                 sha256: "ded171288bfed08e3f66b49d48e2fece1e5da872a83df81460d195d87bd402ee",
+                 repositoryPath: "Transcribe2DecoderFP16.mlpackage/Manifest.json"),
+            File(path: "config.json", size: 1_938,
+                 sha256: "ef82fbeab78cb16d616784ca68a0b718c1fefde75bb22de1703fb7a9fa006a68"),
+            File(path: "generation_config.json", size: 250,
+                 sha256: "66f1c7bee7c16a0ec29b660a9c178693aa3aebc527b5b49491eae5485f947bf4"),
+            File(path: "processor_config.json", size: 1_187,
+                 sha256: "c6b8badb39b4621af0348edf9c2fca088ff178d8b6e664933c5023ced493b773"),
+            File(path: "tokenizer.json", size: 1_816_684,
+                 sha256: "e1d0e811976d86979b8d4320d26b52c626b45588b1d9bb39846613bdb054fee5"),
+            File(path: "tokenizer_config.json", size: 4_238,
+                 sha256: "9acb489676f6933e83f121cb0974d1f055b283dca5b7bf7c99cc647c7942abc3"),
+        ],
+        variant: "int8")
+
+    /// Cohere Transcribe 2 (2.15B) with an unquantized FP16 encoder and shared FP16 decoder (reference parity build).
+    public static let cohereTranscribe2Fp16 = AsrModel(
+        id: "cohere-transcribe-2-fp16",
+        repository: "BuilderHelm/Cohere-Transcribe-2-CoreML",
+        version: "1.0.0",
+        revision: "741a99bb4e85c314c70edcfb00e08119703b83ff",
+        architecture: .cohereTranscribe2,
+        supportedLanguages: CohereTokenizer.supportedLanguages,
+        capabilities: .cohereTranscribe2, ctcConfiguration: nil,
+        files: [
+            File(path: "Encoder.mlpackage/Data/com.apple.CoreML/model.mlmodel", size: 2_265_829,
+                 sha256: "7e53c3c73580d94640aa67377d0a8e3c89abea5572c061dc0a90f72d9de35b19",
+                 repositoryPath: "Transcribe2EncoderFP16.mlpackage/Data/com.apple.CoreML/model.mlmodel"),
+            File(path: "Encoder.mlpackage/Data/com.apple.CoreML/weights/weight.bin", size: 3_949_909_440,
+                 sha256: "542957477ebb01c8687a64d3e82979ab39c17316aa1df5842221825e458c48a1",
+                 repositoryPath: "Transcribe2EncoderFP16.mlpackage/Data/com.apple.CoreML/weights/weight.bin"),
+            File(path: "Encoder.mlpackage/Manifest.json", size: 617,
+                 sha256: "8a315c7fcda42ffd34e7ca5e9a640712060c825e924823d1fe9d40728fa08ff6",
+                 repositoryPath: "Transcribe2EncoderFP16.mlpackage/Manifest.json"),
+            File(path: "Decoder.mlpackage/Data/com.apple.CoreML/model.mlmodel", size: 412_946,
+                 sha256: "bab95125287df446ab05c10c7c6960734ec207bda78ad10fb1b6e8ebd4b11075",
+                 repositoryPath: "Transcribe2DecoderFP16.mlpackage/Data/com.apple.CoreML/model.mlmodel"),
+            File(path: "Decoder.mlpackage/Data/com.apple.CoreML/weights/weight.bin", size: 302_367_168,
+                 sha256: "fe6a7397edf57622591e45e86b83715cb057e18d5aa768ed6d531d410f987a07",
+                 repositoryPath: "Transcribe2DecoderFP16.mlpackage/Data/com.apple.CoreML/weights/weight.bin"),
+            File(path: "Decoder.mlpackage/Manifest.json", size: 617,
+                 sha256: "ded171288bfed08e3f66b49d48e2fece1e5da872a83df81460d195d87bd402ee",
+                 repositoryPath: "Transcribe2DecoderFP16.mlpackage/Manifest.json"),
+            File(path: "config.json", size: 1_938,
+                 sha256: "ef82fbeab78cb16d616784ca68a0b718c1fefde75bb22de1703fb7a9fa006a68"),
+            File(path: "generation_config.json", size: 250,
+                 sha256: "66f1c7bee7c16a0ec29b660a9c178693aa3aebc527b5b49491eae5485f947bf4"),
+            File(path: "processor_config.json", size: 1_187,
+                 sha256: "c6b8badb39b4621af0348edf9c2fca088ff178d8b6e664933c5023ced493b773"),
+            File(path: "tokenizer.json", size: 1_816_684,
+                 sha256: "e1d0e811976d86979b8d4320d26b52c626b45588b1d9bb39846613bdb054fee5"),
+            File(path: "tokenizer_config.json", size: 4_238,
+                 sha256: "9acb489676f6933e83f121cb0974d1f055b283dca5b7bf7c99cc647c7942abc3"),
+        ],
+        variant: "fp16")
+
+    /// Locally managed Cohere Transcribe 2 (Nano or 2.0) folder. Use `CohereTranscribe(directory:)` or `SpeechRecognizer(directory:model:)`.
+    public static let experimentalCohereTranscribe2 = AsrModel(
+        id: "cohere-transcribe-2-local", repository: "", version: "experimental", revision: "",
+        architecture: .cohereTranscribe2,
+        supportedLanguages: CohereTokenizer.supportedLanguages,
+        capabilities: .cohereTranscribe2, ctcConfiguration: nil, files: [])
+
     public static let all: [AsrModel] = [
         .parakeetTdtCtc110M, .parakeetCtc110M, .parakeetTdtV3,
         .cadenceSaeEn, .cadenceMasubiMultilingual, .parakeetUnifiedEn, .parakeetUnifiedEnInt8,
+        .cohereTranscribe2Nano, .cohereTranscribe2NanoFp16, .cohereTranscribe2, .cohereTranscribe2Fp16,
     ]
     /// Descriptors for model folders you manage yourself, by id.
-    public static let local: [AsrModel] = [.experimentalParakeetV3, .experimentalParakeetUnifiedEn]
+    public static let local: [AsrModel] = [
+        .experimentalParakeetV3, .experimentalParakeetUnifiedEn, .experimentalCohereTranscribe2,
+    ]
 
     public static func named(_ id: String) -> AsrModel? { all.first { $0.id == id } }
 }

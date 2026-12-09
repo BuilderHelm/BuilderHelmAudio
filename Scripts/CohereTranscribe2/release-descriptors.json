@@ -1,0 +1,57 @@
+{
+  "schema_version": 1,
+  "toolchain": {
+    "python": "3.11",
+    "coremltools": "9.0",
+    "numpy": "2.2.6",
+    "requirements_lock": "Scripts/CohereTranscribe2/requirements.lock.txt"
+  },
+  "models": {
+    "cohere-transcribe-2-nano": {
+      "version": "1.0.0",
+      "repository": "BuilderHelm/Cohere-Transcribe-2-Nano-CoreML",
+      "revision": "90c9e5c253398ae571e672273754809ee43b0d4e",
+      "variant": "int8",
+      "total_bytes": 531248761,
+      "config_sha256": "257e3681520efc671c34dc065cb04efdb93cb0688ace7654ea2662e5ee506d95",
+      "source_lock": "Scripts/CohereTranscribe2/source.lock.nano.json",
+      "source_repository": "CohereLabs/cohere-transcribe-2.0-nano",
+      "source_revision": "5c711e69110b7a9759876fe2e1ad4d831ab7bdc8",
+      "evidence": {
+        "device": "Apple M5, 24 GB, macOS 27.3 (CPU_AND_NE)",
+        "fleurs_clips": 9911,
+        "fleurs_macro_error_pct": 5.41,
+        "fleurs_macro_error_nodia_pct": 4.98,
+        "pilot_exact_matches": "53/56",
+        "pilot_normalized_matches": "54/56",
+        "warm_p95_ms": 330,
+        "peak_host_rss_gb": 0.84
+      },
+      "previous_verified": null
+    },
+    "cohere-transcribe-2": {
+      "version": "1.0.0",
+      "repository": "BuilderHelm/Cohere-Transcribe-2-CoreML",
+      "revision": "741a99bb4e85c314c70edcfb00e08119703b83ff",
+      "variant": "int8",
+      "total_bytes": 2286157127,
+      "config_sha256": "ef82fbeab78cb16d616784ca68a0b718c1fefde75bb22de1703fb7a9fa006a68",
+      "source_lock": "Scripts/CohereTranscribe2/source.lock.2.0.json",
+      "source_repository": "CohereLabs/cohere-transcribe-2.0",
+      "source_revision": "48365bd792a8542f8a833ee468c261106a9dc80d",
+      "evidence": {
+        "device": "Apple M5, 24 GB, macOS 27.3 (CPU_AND_NE)",
+        "fleurs_clips": 280,
+        "fleurs_macro_error_pct": 4.09,
+        "fleurs_macro_error_nodia_pct": 3.58,
+        "pilot_exact_matches": "52/56",
+        "pilot_normalized_matches": "52/56",
+        "median_encoder_ms": 172,
+        "median_clip_s": 0.60,
+        "cached_reload_s": 0.22,
+        "cached_peak_rss_gb": 0.44
+      },
+      "previous_verified": null
+    }
+  }
+}

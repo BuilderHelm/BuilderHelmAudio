@@ -85,6 +85,8 @@ print(transcript.text)
 | **`.parakeetUltraFp16`** | The same, unquantized FP16 encoder | TDT text + token and word times | 1.27 GB | [Parakeet-Ultra-CoreML](https://huggingface.co/BuilderHelm/Parakeet-Ultra-CoreML) |
 | **`.cadenceSaeEn`** | English dictation, accented and Indian English | TDT text + token and word times | 0.54 GB | [Cadence-Sae-EN](https://huggingface.co/BuilderHelm/Cadence-Sae-EN) |
 | **`.cadenceMasubiMultilingual`** | Multilingual dictation in 25 languages | TDT text + token and word times | 1.27 GB | [Cadence-Masubi-Multilingual-CoreML](https://huggingface.co/BuilderHelm/Cadence-Masubi-Multilingual-CoreML) |
+| **`.cadenceMasubiV2Multilingual`** | Second-generation multilingual dictation in 25 languages (INT8 encoder) | TDT text + token and word times | 658 MB | [Cadence-Masubi-V2-Multilingual-CoreML](https://huggingface.co/BuilderHelm/Cadence-Masubi-V2-Multilingual-CoreML) |
+| **`.cadenceMasubiV2MultilingualFp16`** | The same, unquantized FP16 encoder | TDT text + token and word times | 1.27 GB | [Cadence-Masubi-V2-Multilingual-CoreML](https://huggingface.co/BuilderHelm/Cadence-Masubi-V2-Multilingual-CoreML) |
 | **`.parakeetUnifiedEnInt8`** | English dictation with punctuation | RNN-T text + token and word times | 0.71 GB | [Parakeet-Unified-EN-0.6B-CoreML](https://huggingface.co/BuilderHelm/Parakeet-Unified-EN-0.6B-CoreML) |
 | **`.parakeetUnifiedEn`** | The same, unquantized FP16 encoder | RNN-T text + token and word times | 1.34 GB | [Parakeet-Unified-EN-0.6B-CoreML](https://huggingface.co/BuilderHelm/Parakeet-Unified-EN-0.6B-CoreML) |
 

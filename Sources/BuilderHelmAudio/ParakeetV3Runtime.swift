@@ -29,6 +29,11 @@ final class ParakeetV3Runtime: AsrRuntime {
             TranscriptAlternative(text: $0.text, score: $0.score, normalizedScore: $0.normalizedScore)
         }
     }
+    func boostedTranscript(samples: [Float], phrases: [String], strength: Float,
+                           cancellation: CancellationSignal) throws -> String? {
+        try model.alternatives(samples, beamSize: 4, nbest: 1, phrases: phrases,
+                               phraseBoost: strength, checkCancellation: cancellation.check).first?.text
+    }
     private func convert(_ result: ParakeetTdtV3.Result) -> RuntimeResult {
         let tokens = zip(result.tokenIDs, result.emissionFrames).map { id, frame in
             TimedToken(text: model.piece(id).replacingOccurrences(of: "\u{2581}", with: " "),

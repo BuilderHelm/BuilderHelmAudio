@@ -202,6 +202,21 @@ public final class SpeechRecognizer: @unchecked Sendable {
         }
     }
 
+    /// Top TDT hypothesis with request-local phrase credit in beam search.
+    public func boostedTranscript(samples: [Float], phrases: [String], strength: Float) async throws -> String? {
+        guard capabilities.contains(.rankedAlternatives) else {
+            throw BuilderHelmAudioError.unsupportedOperation("TDT phrase boost")
+        }
+        return try await runOnQueue(queue) { cancellation in
+            guard let runtime = self.runtime as? ParakeetV3Runtime else {
+                throw BuilderHelmAudioError.unsupportedOperation("TDT phrase boost")
+            }
+            return try runtime.boostedTranscript(
+                samples: samples, phrases: phrases, strength: strength, cancellation: cancellation
+            )
+        }
+    }
+
     /// Reads any AVFoundation-supported audio file as 16 kHz mono samples.
     public static func loadAudio(_ file: URL) throws -> [Float] {
         do { return try ParakeetAudio.read(file) } catch { throw BuilderHelmAudioError.unsupportedAudio(String(describing: error)) }

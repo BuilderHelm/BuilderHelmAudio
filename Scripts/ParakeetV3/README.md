@@ -33,3 +33,19 @@ python Scripts/ParakeetV3/stage_preprocessor.py /path/combined-export /path/boun
 The merger verifies source manifests, bisects each encoder into two approximately equal-weight programs, and uses Core ML constant deduplication across the corresponding 15/30-second functions. `Encoder` and `EncoderTail` run sequentially. Each encoder package is below 1 GB; the combined download remains approximately 1.27 GB. Omitting `--split-encoder` retains the single-encoder research layout. Splitting does not quantize or retrain the model. The utility’s random-data correctness check is disabled to avoid loading several large models together; numerical, token/frame, held-out accuracy and device checks are required before deployment. The short function remains the default; the runtime loads the 30-second encoder only for longer requests. Final model qualification and a public pinned descriptor are required before advertising a new export as released.
 
 The frontend staging script adds `features`, `normalize_w15` and `normalize_w30` to the existing preprocessor, preserves all original functions and weight bytes, and sets `staged_preprocessor: true`. The runtime computes FP32 pre-emphasis, extracts at most 401 raw log-mel frames per call, then normalizes the assembled complete window. This bounds each DFT convolution while retaining the original normalization context. Validate the result against frozen full-window features, hosted CPU inference, the accuracy corpus and physical-device qualification before publishing a new revision. The script leaves the source export unchanged and requires a new destination outside it.
+
+## Export Moondream Parakeet Ultra
+
+Use the pinned [Ultra source](https://huggingface.co/moondream/parakeet-ultra/tree/73175eb7aeb0d82f1e2a6b53b3aabc10a90bcd0b) and [BuilderHelm V3 bundle](https://huggingface.co/BuilderHelm/Parakeet-TDT-0.6B-V3-CoreML/tree/3578e62cd8d94e56337bcc23e8b21e7f25617fbf). From the V3 bundle, the exporter needs `config.json`, `vocab.json`, and `Preprocessor.mlpackage`. It checks the pinned hashes and verifies Ultra's tokenizer IDs against the V3 vocabulary.
+
+```sh
+python -m pip install -r Scripts/ParakeetV3/requirements.txt safetensors==0.8.0
+python Scripts/ParakeetV3/export_ultra.py \
+  --source /path/to/ultra-snapshot \
+  --v3-bundle /path/to/v3-bundle \
+  --out /path/to/ultra-exports
+```
+
+Both local variants use 15- and 30-second encoder windows, the FP32 V3 frontend, and Ultra's FP16 predictor and joint. The INT8 variant applies symmetric per-output-channel weight compression to both encoder stages. Both retain `precision: fp16` for the runtime and record the encoder storage format in `encoder_weight_format`. The upstream auxiliary VAD weights are recorded in the export receipt. Segmentation follows the V3 runtime's quiet-pause policy.
+
+Load either variant with `try SpeechRecognizer(directory: modelURL, model: .experimentalParakeetV3)`. Each folder has its own checksum manifest and source receipt. Compare both against the original checkpoint and the shipping baseline before registering a downloadable model.

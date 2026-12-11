@@ -274,7 +274,7 @@ public final class ParakeetTdtV3 {
     /// each file's device, inode, size and modification and change times, so later loads of the same
     /// unchanged files only stat them (hashing the FP16 export takes about 0.6 s). Writing, replacing or
     /// touching any file, or a different manifest, hashes everything again.
-    static func verify(_ files: [String: String], in directory: URL, cache: URL) throws {
+    package static func verify(_ files: [String: String], in directory: URL, cache: URL) throws {
         let manifest = files.sorted { $0.key < $1.key }
         for (path, expected) in manifest {
             guard !path.hasPrefix("/"), !path.split(separator: "/").contains(".."), expected.count == 64 else {
@@ -834,7 +834,13 @@ public final class ParakeetTdtV3 {
         let hidden: MLMultiArray, cell: MLMultiArray
     }
 
+    private lazy var phraseBoostVocabulary = PhraseBoost.Vocabulary(pieces: pieces)
+
     private struct BeamState {
+        var context = PhraseBoost.State()
+        var contextCredit: Float = 0
+        var searchScore: Float { score + contextCredit }
+
         var tokens: [Int] = []
         var score: Float = 0
         var state: PredictorState
@@ -849,10 +855,15 @@ public final class ParakeetTdtV3 {
     /// (NeMo's default TDT beam): the same expansions, duplicate merging, pruning and length
     /// normalization. Used for vocabulary-aware choices among close candidates, not plain transcription.
     public func alternatives(_ samples: [Float], beamSize: Int = 4, nbest: Int = 4, normalizeScores: Bool = true,
+                             phrases: [String] = [], phraseBoost: Float = 0,
                              checkCancellation: () throws -> Void = {}) throws -> [Hypothesis] {
         guard !contract.isRNNT else { throw ParakeetError.badConfig("Ranked alternatives require a TDT model") }
         guard (1...16).contains(beamSize), (1...beamSize).contains(nbest) else {
             throw ParakeetError.badConfig("Require 16 >= beam size >= n-best >= 1")
+        }
+        guard phrases.isEmpty || (phrases.count <= 12 && phrases.joined().utf8.count <= 960
+              && phraseBoost > 0 && phraseBoost <= 6) else {
+            throw ParakeetError.badConfig("Invalid phrase boost options")
         }
         guard samples.allSatisfy(\.isFinite) else { throw ParakeetError.invalidAudio("PCM samples must be finite") }
         requestWindowSamples = windowSize(for: samples.count)
@@ -861,8 +872,11 @@ public final class ParakeetTdtV3 {
         }
         if samples.count < 160 { return [Hypothesis(text: "", tokenIDs: [], score: 0, normalizedScore: 0)] }
         let (features, frames) = try encode(samples, checkCancellation: checkCancellation)
+        let context = phrases.isEmpty ? nil : PhraseBoost(
+            phrases: phrases, vocabulary: phraseBoostVocabulary, strength: phraseBoost
+        )
         return try beamSearch(features: features, frames: frames, beam: min(beamSize, 8192), nbest: nbest,
-                              normalize: normalizeScores, checkCancellation: checkCancellation)
+                              normalize: normalizeScores, context: context, checkCancellation: checkCancellation)
     }
 
     private func predict(_ label: Int, from state: PredictorState) throws -> (output: MLMultiArray, next: PredictorState) {
@@ -932,7 +946,7 @@ public final class ParakeetTdtV3 {
         hypotheses = merged
     }
 
-    private func beamSearch(features: MLMultiArray, frames: Int, beam: Int, nbest: Int, normalize: Bool,
+    private func beamSearch(features: MLMultiArray, frames: Int, beam: Int, nbest: Int, normalize: Bool, context: PhraseBoost?,
                             checkCancellation: () throws -> Void) throws -> [Hypothesis] {
         let blank = 8192, durations = contract.durations
         let tokenBeam = min(beam, blank - 1), durationBeam = min(beam, durations.count)
@@ -950,8 +964,16 @@ public final class ParakeetTdtV3 {
             var current = kept.filter { $0.lastFrame == time }
             kept = kept.filter { $0.lastFrame > time }
 
+            var expansions = 0
             while !current.isEmpty {
-                let bestIndex = current.indices.max { current[$0].score < current[$1].score }!
+                if context != nil {
+                    try checkCancellation()
+                    expansions += 1
+                    guard expansions <= 128 else {
+                        throw ParakeetError.badConfig("Phrase search exceeded its frame budget")
+                    }
+                }
+                let bestIndex = current.indices.max { current[$0].searchScore < current[$1].searchScore }!
                 var best = current.remove(at: bestIndex)
                 if !best.predictionValid {
                     let predicted = try predict(best.lastToken, from: best.state)
@@ -965,10 +987,23 @@ public final class ParakeetTdtV3 {
                 }
                 let bestDurations = Self.topK(durationLogp, count: durations.count, durationBeam)
                 let bestTokens = Self.topK(tokenLogp, count: blank, tokenBeam)
-                var pairs: [(score: Float, token: Int, duration: Int)] = []
-                for d in bestDurations { for t in bestTokens { pairs.append((d.score + t.score, t.index, d.index)) } }
+                var expanded = Set(bestTokens.map(\.index))
+                if let context {
+                    let limit = bestTokens[0].score - context.maxTokenGap
+                    expanded.formUnion(context.extraTokens(best.context).filter { $0 < blank && tokenLogp[$0] >= limit })
+                }
+                var pairs: [(score: Float, token: Int, duration: Int, state: PhraseBoost.State, credit: Float)] = []
+                for token in expanded {
+                    let state = context?.advance(best.context, token: token) ?? best.context
+                    let credit = context?.credit(state) ?? 0
+                    for duration in bestDurations {
+                        pairs.append((duration.score + tokenLogp[token], token, duration.index, state, credit))
+                    }
+                }
                 pairs.sort {
-                    if $0.score != $1.score { return $0.score > $1.score }
+                    if $0.score + $0.credit != $1.score + $1.credit {
+                        return $0.score + $0.credit > $1.score + $1.credit
+                    }
                     if $0.duration != $1.duration { return $0.duration < $1.duration }
                     return $0.token < $1.token
                 }
@@ -976,9 +1011,10 @@ public final class ParakeetTdtV3 {
                     let duration = durations[pair.duration]
                     var child = best
                     child.score += pair.score
-                    // A zero-duration step that costs nothing (log p rounds to 0 in float32) could
-                    // expand forever. parakeet.cpp aborts the whole search there; skip just that step.
+                    // Preserve the acoustic-score guard for zero-duration loops.
                     if duration == 0 && !(child.score < best.score) { continue }
+                    child.context = pair.state
+                    child.contextCredit = pair.credit
                     child.tokens.append(pair.token)
                     child.state = best.next!
                     child.next = nil; child.output = nil
@@ -1000,20 +1036,23 @@ public final class ParakeetTdtV3 {
                 }
 
                 Self.mergeDuplicates(&kept)
-                if let nextScore = current.map(\.score).max() {
-                    let moreProbable = kept.filter { $0.score > nextScore }
+                if let nextScore = current.map(\.searchScore).max() {
+                    let moreProbable = kept.filter { $0.searchScore > nextScore }
                     if moreProbable.count >= beam {
                         kept = moreProbable
                         break
                     }
                 } else {
-                    kept.sort { $0.score > $1.score }
+                    kept.sort { $0.searchScore > $1.searchScore }
                     if kept.count > beam { kept.removeLast(kept.count - beam) }
                 }
             }
         }
 
-        func rank(_ h: BeamState) -> Float { normalize ? h.score / Float(h.tokens.count + 1) : h.score }
+        func rank(_ hypothesis: BeamState) -> Float {
+            let score = hypothesis.score + (context?.credit(hypothesis.context, final: true) ?? 0)
+            return normalize ? score / Float(hypothesis.tokens.count + 1) : score
+        }
         kept.sort { rank($0) > rank($1) }
         return kept.prefix(nbest).map {
             Hypothesis(text: text($0.tokens), tokenIDs: $0.tokens, score: $0.score,

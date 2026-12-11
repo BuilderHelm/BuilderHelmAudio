@@ -334,7 +334,7 @@ public final class ParakeetTdtCtc110M {
     /// Core ML can fail ("functionName must be nil unless the model type is ML Program")
     /// when two processes first load the same model path at once, so loading holds a
     /// lock file in the cache. Best effort: an unwritable cache loads without it.
-    static func withLoadLock<T>(_ cache: URL, _ body: () throws -> T) rethrows -> T {
+    package static func withLoadLock<T>(_ cache: URL, _ body: () throws -> T) rethrows -> T {
         try? FileManager.default.createDirectory(at: cache, withIntermediateDirectories: true)
         let fd = open(cache.appendingPathComponent(".load.lock").path, O_CREAT | O_RDWR | O_CLOEXEC, 0o644)
         if fd >= 0 { flock(fd, LOCK_EX) }
@@ -348,7 +348,7 @@ public final class ParakeetTdtCtc110M {
     /// temporary path re-pays about 5 s per encoder function on every launch.
     /// `manifest` (directory-relative path → SHA-256, already verified by the caller) names the
     /// entry without reading the package, when it lists every file in it.
-    static func modelURL(_ directory: URL, _ name: String, cache: URL, allowBundledCompiled: Bool = true,
+    package static func modelURL(_ directory: URL, _ name: String, cache: URL, allowBundledCompiled: Bool = true,
                          manifest: [String: String]? = nil) throws -> URL {
         let fm = FileManager.default
         let bundled = directory.appendingPathComponent(name + ".mlmodelc")

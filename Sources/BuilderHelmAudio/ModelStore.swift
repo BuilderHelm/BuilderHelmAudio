@@ -34,6 +34,23 @@ public enum BuilderHelmAudioError: Error, LocalizedError, Equatable {
     }
 }
 
+/// Download and cache metadata shared by recognition models and other CoreML assets.
+struct ModelDownload: Sendable {
+    let id: String
+    let repository: String
+    let revision: String
+    let variant: String?
+    let files: [AsrModel.File]
+
+    var totalBytes: Int64 { files.reduce(0) { $0 + $1.size } }
+}
+
+private extension AsrModel {
+    var artifacts: ModelDownload {
+        ModelDownload(id: id, repository: repository, revision: revision, variant: variant, files: files)
+    }
+}
+
 /// Downloads pinned models from Hugging Face, checks every file's SHA-256 and keeps them on device.
 ///
 /// Files live under `root/Models/<repository>/<revision>/` for legacy descriptors, or
@@ -64,6 +81,10 @@ public actor ModelStore {
 
     /// Folder holding the model's files, whether or not they have been downloaded yet.
     public nonisolated func directory(for model: AsrModel) -> URL {
+        directory(for: model.artifacts)
+    }
+
+    private nonisolated func directory(for model: ModelDownload) -> URL {
         if model.repository.isEmpty || model.revision.isEmpty {
             return root.appendingPathComponent("LocalOnly", isDirectory: true).appendingPathComponent(model.id, isDirectory: true)
         }
@@ -83,6 +104,10 @@ public actor ModelStore {
 
     /// True when every file was verified and still has its pinned size.
     public nonisolated func isDownloaded(_ model: AsrModel) -> Bool {
+        isDownloaded(model.artifacts)
+    }
+
+    private nonisolated func isDownloaded(_ model: ModelDownload) -> Bool {
         guard !model.repository.isEmpty, !model.revision.isEmpty else { return false }
         let directory = directory(for: model)
         guard let data = try? Data(contentsOf: directory.appendingPathComponent(Self.marker)),
@@ -93,6 +118,10 @@ public actor ModelStore {
     /// Downloads and verifies the model if needed, and returns its folder.
     @discardableResult
     public func download(_ model: AsrModel, progress: (@Sendable (DownloadProgress) -> Void)? = nil) async throws -> URL {
+        try await download(model.artifacts, progress: progress)
+    }
+
+    func download(_ model: ModelDownload, progress: (@Sendable (DownloadProgress) -> Void)?) async throws -> URL {
         try Task.checkCancellation()
         guard !model.repository.isEmpty, !model.revision.isEmpty else {
             throw BuilderHelmAudioError.invalidModelConfiguration("Local-only models cannot be downloaded; provide a model directory")
@@ -145,7 +174,7 @@ public actor ModelStore {
         if FileManager.default.fileExists(atPath: directory.path) { try FileManager.default.removeItem(at: directory) }
     }
 
-    private func fetch(_ file: AsrModel.File, of model: AsrModel, to target: URL,
+    private func fetch(_ file: AsrModel.File, of model: ModelDownload, to target: URL,
                        written: @escaping @Sendable (Int64) -> Void) async throws {
         let url = baseURL.appendingPathComponent(model.repository).appendingPathComponent("resolve")
             .appendingPathComponent(model.revision).appendingPathComponent(file.repositoryPath)
@@ -167,7 +196,11 @@ public actor ModelStore {
                 }
                 try Task.checkCancellation()
                 try FileManager.default.createDirectory(at: target.deletingLastPathComponent(), withIntermediateDirectories: true)
-                if FileManager.default.fileExists(atPath: target.path) { try FileManager.default.removeItem(at: target) }
+                // Another download can finish while this actor is awaiting the network.
+                if FileManager.default.fileExists(atPath: target.path) {
+                    if size(of: target) == file.size, try Self.sha256(of: target) == file.sha256 { return }
+                    try FileManager.default.removeItem(at: target)
+                }
                 try FileManager.default.moveItem(at: temporary, to: target)
                 return
             } catch is CancellationError {

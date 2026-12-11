@@ -24,14 +24,14 @@ public enum ParakeetAudio {
     }
 
     /// Fixed conversion blocks ensure file streaming and `read` use the same resampler sequence.
-    final class Reader {
+    package final class Reader {
         private let file: AVAudioFile
         private let converter: AVAudioConverter
         private let input: AVAudioPCMBuffer, output: AVAudioPCMBuffer
         private var pending: [Float] = [], offset = 0, ended = false
         let estimatedSampleCount: Int
 
-        init(_ url: URL) throws {
+        package init(_ url: URL) throws {
             let file = try AVAudioFile(forReading: url)
             guard let format = AVAudioFormat(commonFormat: .pcmFormatFloat32, sampleRate: 16000,
                                          channels: 1, interleaved: false),
@@ -46,7 +46,7 @@ public enum ParakeetAudio {
             self.file = file; self.converter = converter; self.input = input; self.output = output
         }
 
-        func read(_ maximumSamples: Int) throws -> [Float] {
+        package func read(_ maximumSamples: Int) throws -> [Float] {
             var samples: [Float] = []
             samples.reserveCapacity(maximumSamples)
             while samples.count < maximumSamples {

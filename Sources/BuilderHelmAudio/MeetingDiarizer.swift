@@ -479,7 +479,7 @@ public actor MeetingDiarizer {
     }
 
     /// Streams mono 16 kHz Float32 PCM blocks from an audio file without holding the whole file in memory.
-    private final class AudioBlockReader {
+    private final class AudioBlockReader: @unchecked Sendable {
         private let parakeetReader: ParakeetAudio.Reader?
         private let assetReader: AVAssetReader?
         private let assetOutput: AVAssetReaderTrackOutput?

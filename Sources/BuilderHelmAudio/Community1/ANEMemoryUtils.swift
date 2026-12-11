@@ -120,11 +120,13 @@ enum ANEMemoryUtils {
             return 4
         case .float64, .double:
             return 8
-        case .int8:
-            return MemoryLayout<Int8>.stride
         case .int32:
             return MemoryLayout<Int32>.stride
         @unknown default:
+            // MLMultiArrayDataType.int8 (0x20008) is available on newer SDKs (Xcode 16.3+).
+            if dataType.rawValue == 0x20008 {
+                return MemoryLayout<Int8>.stride
+            }
             return MemoryLayout<Float>.stride
         }
     }

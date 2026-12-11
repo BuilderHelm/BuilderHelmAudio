@@ -1,0 +1,8 @@
+torch==2.8.0
+torchaudio==2.8.0
+coremltools==9.0
+pyannote-audio==4.0.0
+numpy==2.2.6
+scipy==1.16.3
+huggingface-hub>=0.23,<1.0
+soundfile>=0.13.1

@@ -180,6 +180,76 @@ let transcript = try await recognizer.transcribe(samples: samples16kHzMono)
 
 Samples must be 16 kHz mono `Float`. `SpeechRecognizer.loadAudio(_:)` converts any supported file to that format.
 
+### Detect speech
+
+```swift
+import BuilderHelmAudio
+
+let detector = try await SpeechDetector.load()
+let speech = try await detector.detectSpeech(file: audioURL)
+for range in speech {
+    print(range.startSeconds, range.endSeconds)
+}
+```
+
+`detectSpeech(samples:)` accepts mono 16 kHz Float32 PCM. Both entry points return half-open speech ranges with sample offsets and seconds on the input timeline. The file API reads audio in blocks. `SpeechDetector.load()` downloads the pinned Silero VAD v6.2.1 Core ML model on first use. Detection runs locally. Use `SpeechDetector(modelURL:)` off the main thread to open a local copy of the compiled model.
+
+The detector downloads and verifies the pinned [BuilderHelm Silero VAD v6.2.1 Core ML model](https://huggingface.co/BuilderHelm/Silero-VAD-CoreML/tree/f954392c503c9d9dcc247b6bc68f794696eb61bf) (MIT license) and also supports stateful live chunk streaming via `makeStreamState()` / `processStreamingChunk(_:state:config:)`, raw probabilities, and `extractSpeechAudio(samples:config:)`.
+
+### Diarize speakers
+
+```swift
+import BuilderHelmAudio
+
+let diarizer = try await OfflineDiarizer.load()
+let turns = try await diarizer.diarize(file: audioURL)
+for turn in turns {
+    print("Speaker \(turn.speaker):", turn.startSeconds, turn.endSeconds)
+}
+```
+
+`diarize(samples:)` accepts mono 16 kHz Float32 PCM. Both entry points return speaker turns numbered in order of first appearance on the input timeline, preserving overlapping turns from different speakers. `diarize(file:)` uses a hybrid in-memory / disk-backed audio source (configurable via `OfflineDiarizerConfiguration`). `OfflineDiarizer.load()` downloads and verifies the pinned [BuilderHelm pyannote Community-1 Core ML snapshot](https://huggingface.co/BuilderHelm/Speaker-Diarization-Community-1-CoreML/tree/55b7df6104b2fd2bfd686bd829f060cee4afc62d) on first use and runs locally thereafter.
+
+Use `diarizeDetailed(...)` to retrieve 256-dim WeSpeaker speaker embeddings alongside turns, and pair with `SpeakerManager` for persistent cross-meeting speaker recognition.
+
+### Diarize saved meetings (Nemotron 3)
+
+```swift
+import BuilderHelmAudio
+
+let diarizer = try await MeetingDiarizer.load()
+let turns = try await diarizer.diarize(tracks: [
+    MeetingTrackInput(track: .microphone, file: micURL),
+    MeetingTrackInput(track: .callAudio, file: callURL),
+])
+for turn in turns {
+    print(turn.track.rawValue, "Speaker \(turn.speaker):", turn.startSeconds, turn.endSeconds)
+}
+```
+
+`MeetingDiarizer` uses the pinned [BuilderHelm NVIDIA Nemotron 3 Diarization Core ML repository](https://huggingface.co/BuilderHelm/Nemotron-3-Diarization-CoreML/tree/915680eccdbc294aa7d045e797cfe0857a28edfc) across all 7 monolithic FP16 and split-graph W8A8 ANE presets (`.offline`, `.fast128`, `.fast32`, `.fast`, `.low`, `.c128SplitW8A8`, `.fast32SplitW8A8`; up to 8 speakers per track). It streams audio in bounded blocks, supports real-time streaming sessions via `makeStreamingSession()`, keeps independent model state per capture track, handles capture interruptions via ordered `MeetingAudioSegment` spans, and preserves overlapping turns on the unified meeting timeline. Weights are released under OpenMDW-1.1.
+
+### Live meeting captions (Parakeet EOU 120M)
+
+```swift
+import BuilderHelmAudio
+
+let captioner = try await LiveCaptioner.load(profile: .ms160)
+let micSession = try captioner.makeSession(track: .microphone)
+let callSession = try captioner.makeSession(track: .callAudio)
+
+for update in try await micSession.append(samples: pcmChunk) {
+    print(update.kind, update.text)
+}
+if let finalUtterance = try await micSession.finish() {
+    print("Final:", finalUtterance.text)
+}
+```
+
+`LiveCaptioner` loads any pinned profile (`.ms160`, `.ms320`, `.ms1280`) from [BuilderHelm Parakeet Realtime EOU 120M Core ML](https://huggingface.co/BuilderHelm/Parakeet-Realtime-EOU-120M-CoreML/tree/5645d7f7f87d584a5e0c6431fcf3316a872712d1) once and spawns isolated `LiveCaptionSession` instances per capture track. Each session emits `.partial` and debounced `.final` English utterances with token & EOU timestamps, flushes any in-progress phrase on `finish()` or `handleCaptureRestart(at:)`, and replays audio buffered during the EOU debounce window so following speech is not lost. Weights are released under the NVIDIA Open Model License.
+
+See [Audio Pipeline Release](Documentation/AudioPipelineRelease.md) for the complete pinned revisions, SHA-256 checksums, Apple M5 Release benchmarks, and combined offline workflow examples across all four capabilities.
+
 ### Keyword spotting
 
 ```swift
@@ -424,7 +494,7 @@ BuilderHelmAudio/
 
 Version 0.5.0 adds downloadable Cadence Masubi (`.cadenceMasubiMultilingual`), a multilingual FP16 V3 fine-tune. Version 0.4.1 added Cadence Sae (`.cadenceSaeEn`), an English V3 fine-tune with a 6-bit encoder, and lets V3-architecture models advertise a subset of V3's languages. Version 0.4.0 added Parakeet Unified EN (FP16 and INT8 encoder downloads, RNN-T decoding, a five-window ladder, CPU decoding and resident windows on macOS) and independent model variants. Version 0.3.0 added V3 token and word timestamps with confidences, ranked alternatives, `prepare()` and faster repeat loads. Version 0.2.0 added the multilingual V3 FP16 model, long-recording joins, runtime selection, cancellation and capability-aware APIs. Physical validation uses an Apple M5 Mac (macOS 27.2) and iPhone 13 (iOS 27.2). The compatibility target is all Apple Silicon Macs, M1 onward, with macOS 15+, and iOS 18+. See [V3 validation](Documentation/ParakeetV3.md) for accuracy, quantization decisions, sustained testing and coverage limits.
 
-Voice activity detection, live partial transcription, V3 segment timestamps, subtitles, diarization, speech synthesis, noise suppression and echo cancellation are separate future work.
+V3 segment timestamps, subtitles, streaming diarization, speech synthesis, noise suppression and echo cancellation are separate future work.
 
 [File an issue](https://github.com/BuilderHelm/BuilderHelmAudio/issues/new) if something breaks.
 
@@ -432,7 +502,7 @@ Voice activity detection, live partial transcription, V3 segment timestamps, sub
 
 ## License
 
-Code: [MIT](LICENSE). Models: CC-BY-4.0, derived from NVIDIA's Parakeet checkpoints; see each model card for source attribution and modification notices.
+BuilderHelmAudio code is licensed under [MIT](LICENSE). Speech segmentation and offline diarization components adapted from FluidAudio, VBx, and fastcluster are licensed under [Apache 2.0](Sources/BuilderHelmAudio/FluidAudio-LICENSE.txt), [VBx](Sources/BuilderHelmAudio/vbx-LICENSE.txt), and [BSD-2-Clause](Sources/BuilderHelmAudio/fastcluster-LICENSE.txt). See each model card for weight licenses, source attribution, and modification notices.
 
 <p align="center">
   <em>Speak. It transcribes. On the device.</em>

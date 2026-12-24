@@ -86,18 +86,18 @@ print(transcript.text)
 | **`.parakeetTdtCtc110M`** | English | Ultra-fast English + token times | TDT text + token times, CTC text | 144 MB | [Parakeet-TDT-CTC-110M-CoreML](https://huggingface.co/BuilderHelm/Parakeet-TDT-CTC-110M-CoreML) |
 | **`.parakeetCtc110M`** | English | Fastest transcription & keyword spotting | CTC text | 124 MB | [Parakeet-CTC-110M-CoreML](https://huggingface.co/BuilderHelm/Parakeet-CTC-110M-CoreML) |
 | **`.cadenceMasubiV2Multilingual`** | 25 European | Recommended multilingual dictation (INT8 encoder) | TDT text + token/word times, alternatives, PhraseBoost | 658 MB | [Cadence-Masubi-V2-Multilingual-CoreML](https://huggingface.co/BuilderHelm/Cadence-Masubi-V2-Multilingual-CoreML) |
-| **`.cadenceMasubiV2MultilingualFP16`** | 25 European | Cadence Masubi V2 FP16 reference | TDT text + token/word times, alternatives, PhraseBoost | 1.27 GB | [Cadence-Masubi-V2-Multilingual-CoreML](https://huggingface.co/BuilderHelm/Cadence-Masubi-V2-Multilingual-CoreML) |
+| **`.cadenceMasubiV2MultilingualFp16`** | 25 European | Cadence Masubi V2 FP16 reference | TDT text + token/word times, alternatives, PhraseBoost | 1.27 GB | [Cadence-Masubi-V2-Multilingual-CoreML](https://huggingface.co/BuilderHelm/Cadence-Masubi-V2-Multilingual-CoreML) |
 | **`.parakeetUltra`** | 25 European | Fast multilingual transcription (Moondream INT8 encoder) | TDT text + token/word times, alternatives, PhraseBoost | 658 MB | [Parakeet-Ultra-CoreML](https://huggingface.co/BuilderHelm/Parakeet-Ultra-CoreML) |
-| **`.parakeetUltraFP16`** | 25 European | Parakeet Ultra FP16 reference | TDT text + token/word times, alternatives, PhraseBoost | 1.27 GB | [Parakeet-Ultra-CoreML](https://huggingface.co/BuilderHelm/Parakeet-Ultra-CoreML) |
+| **`.parakeetUltraFp16`** | 25 European | Parakeet Ultra FP16 reference | TDT text + token/word times, alternatives, PhraseBoost | 1.27 GB | [Parakeet-Ultra-CoreML](https://huggingface.co/BuilderHelm/Parakeet-Ultra-CoreML) |
 | **`.parakeetTdtV3`** | 25 European | NVIDIA Parakeet TDT 0.6B v3 FP16 baseline | TDT text + token/word times, alternatives, PhraseBoost | 1.27 GB | [Parakeet-TDT-0.6B-V3-CoreML](https://huggingface.co/BuilderHelm/Parakeet-TDT-0.6B-V3-CoreML) |
 | **`.cadenceSaeEn`** | English | Accented & Indian English, meeting speech (6-bit encoder) | TDT text + token/word times, alternatives, PhraseBoost | 542 MB | [Cadence-Sae-EN](https://huggingface.co/BuilderHelm/Cadence-Sae-EN) |
 | **`.cadenceMasubiMultilingual`** | 25 European | First-generation Cadence Masubi (FP16) | TDT text + token/word times, alternatives, PhraseBoost | 1.27 GB | [Cadence-Masubi-Multilingual-CoreML](https://huggingface.co/BuilderHelm/Cadence-Masubi-Multilingual-CoreML) |
-| **`.parakeetUnifiedEnINT8`** | English | Punctuated English dictation (INT8 encoder, 5-window ladder) | RNN-T text + token/word times | 705 MB | [Parakeet-Unified-EN-0.6B-CoreML](https://huggingface.co/BuilderHelm/Parakeet-Unified-EN-0.6B-CoreML) |
+| **`.parakeetUnifiedEnInt8`** | English | Punctuated English dictation (INT8 encoder, 5-window ladder) | RNN-T text + token/word times | 705 MB | [Parakeet-Unified-EN-0.6B-CoreML](https://huggingface.co/BuilderHelm/Parakeet-Unified-EN-0.6B-CoreML) |
 | **`.parakeetUnifiedEn`** | English | Parakeet Unified EN FP16 reference | RNN-T text + token/word times | 1.34 GB | [Parakeet-Unified-EN-0.6B-CoreML](https://huggingface.co/BuilderHelm/Parakeet-Unified-EN-0.6B-CoreML) |
 | **`.cohereTranscribe2Nano`** | 14 global | Compact multilingual + Japanese/Arabic/CJK (`verbatim` / `clean`, INT8) | Encoder-decoder text | 531 MB | [Cohere-Transcribe-2-Nano-CoreML](https://huggingface.co/BuilderHelm/Cohere-Transcribe-2-Nano-CoreML) |
-| **`.cohereTranscribe2NanoFP16`** | 14 global | Cohere Transcribe 2 Nano FP16 reference | Encoder-decoder text | 889 MB | [Cohere-Transcribe-2-Nano-CoreML](https://huggingface.co/BuilderHelm/Cohere-Transcribe-2-Nano-CoreML) |
+| **`.cohereTranscribe2NanoFp16`** | 14 global | Cohere Transcribe 2 Nano FP16 reference | Encoder-decoder text | 889 MB | [Cohere-Transcribe-2-Nano-CoreML](https://huggingface.co/BuilderHelm/Cohere-Transcribe-2-Nano-CoreML) |
 | **`.cohereTranscribe2`** | 14 global | Flagship 2.15B multilingual (`verbatim` / `clean`, INT8 encoder) | Encoder-decoder text | 2.29 GB | [Cohere-Transcribe-2-CoreML](https://huggingface.co/BuilderHelm/Cohere-Transcribe-2-CoreML) |
-| **`.cohereTranscribe2FP16`** | 14 global | Cohere Transcribe 2 (2.15B) FP16 reference | Encoder-decoder text | 4.26 GB | [Cohere-Transcribe-2-CoreML](https://huggingface.co/BuilderHelm/Cohere-Transcribe-2-CoreML) |
+| **`.cohereTranscribe2Fp16`** | 14 global | Cohere Transcribe 2 (2.15B) FP16 reference | Encoder-decoder text | 4.26 GB | [Cohere-Transcribe-2-CoreML](https://huggingface.co/BuilderHelm/Cohere-Transcribe-2-CoreML) |
 
 - **Parakeet 110M** converts NVIDIA's [Parakeet-TDT-CTC-110M](https://huggingface.co/nvidia/parakeet-tdt_ctc-110m) with INT8 encoders.
 - **Parakeet V3 / Ultra / Cadence** share the 0.6B TDT runtime (`15 s` and `30 s` windows, NeMo-compatible word timestamps, ranked alternatives, and `PhraseBoost`). **Cadence Masubi V2** (`658 MB` per-channel INT8) is BuilderHelm's second-generation multilingual fine-tune continuing from Moondream's Parakeet Ultra; **Cadence Sae** (`542 MB` 6-bit) is BuilderHelm's English fine-tune for accented English and meetings.
@@ -205,7 +205,7 @@ Cadence Sae uses the V3 runtime, windows, and API (text, token times, `words`, r
 ### English with punctuation: Parakeet Unified
 
 ```swift
-let recognizer = try await SpeechRecognizer.load(.parakeetUnifiedEnINT8)
+let recognizer = try await SpeechRecognizer.load(.parakeetUnifiedEnInt8)
 try await recognizer.prepare()
 let transcript = try await recognizer.transcribe(file: audioURL)
 print(transcript.text)   // "Hi Kabir, I am out of office until the 15th."
@@ -442,7 +442,7 @@ Pass `--model-dir <folder> --model <local-id>` to run `transcribe` or `benchmark
 | **`.parakeetUltra`** | 658 MB | **12.66%** | **7.40%** | 150–182× RT |
 | **`.cadenceMasubiMultilingual`** | 1.27 GB | 14.24% | 7.86% | 141–176× RT |
 | **`.cadenceSaeEn`** | 542 MB | — (English) | 7.5% | 147× RT |
-| **`.parakeetUnifiedEnINT8`** | 705 MB | — (English) | 8.0% | 219× RT |
+| **`.parakeetUnifiedEnInt8`** | 705 MB | — (English) | 8.0% | 219× RT |
 
 ### Audio pipeline (Apple M5, 24 GB, Release)
 
@@ -571,7 +571,8 @@ BuilderHelmAudio/
 
 ## Status
 
-- **0.8.0** — Added **Cadence Masubi V2** (`.cadenceMasubiV2Multilingual` INT8 658 MB and `.cadenceMasubiV2MultilingualFP16` 1.27 GB), BuilderHelm's second-generation 25-language fine-tune.
+- **0.8.1** — Fixed `OfflineDiarizer` clustering: distinct speakers could be merged into one, the PLDA scale was applied twice, and overlapped speech shaped the speaker clusters. Corrected five model names in this README.
+- **0.8.0** — Added **Cadence Masubi V2** (`.cadenceMasubiV2Multilingual` INT8 658 MB and `.cadenceMasubiV2MultilingualFp16` 1.27 GB), BuilderHelm's second-generation 25-language fine-tune.
 - **0.7.0** — Added **Silero VAD v6.2.1** (`SpeechDetector`), **pyannote Community-1** (`OfflineDiarizer` + `SpeakerManager`), **NVIDIA Nemotron 3 Diarization** (`MeetingDiarizer` saved & streaming across 7 presets), **Parakeet Realtime EOU 120M** (`LiveCaptioner`), **Moondream Parakeet Ultra** (`.parakeetUltra` INT8 & FP16), **TDT PhraseBoost** (`boostedTranscript`), and compiled-model caching for `IndicTranscribeFlex`.
 - **0.6.0** — Added **Cohere Transcribe 2** (`.cohereTranscribe2Nano`, `.cohereTranscribe2`, and FP16 builds with `CohereTranscribe`, 14 languages, `verbatim`/`clean` modes) and the **Indic-Transcribe Flex** Core ML runtime (`IndicTranscribeFlex` + `bhaudio indic-transcribe`).
 - **0.5.0** — Added downloadable **Cadence Masubi** (`.cadenceMasubiMultilingual`).
@@ -588,7 +589,7 @@ Physical validation uses an Apple M5 Mac and iPhone 13; compatibility targets Ap
 
 ## License
 
-BuilderHelmAudio code is licensed under [MIT](LICENSE). Speech segmentation and offline diarization components adapted from FluidAudio, VBx, and fastcluster are licensed under [Apache 2.0](Sources/BuilderHelmAudio/FluidAudio-LICENSE.txt), [VBx](Sources/BuilderHelmAudio/vbx-LICENSE.txt), and [BSD-2-Clause](Sources/BuilderHelmAudio/fastcluster-LICENSE.txt). See each model card and [Audio Pipeline Release](Documentation/AudioPipelineRelease.md) for weight licenses, source attribution, and modification notices.
+BuilderHelmAudio code is licensed under [MIT](LICENSE), except for third-party components, including parts of the speech segmentation, diarization, and live caption code, which remain under their own Apache 2.0 and BSD-2-Clause licenses. Their attribution is in the source file headers, and the license texts are bundled in [`Sources/BuilderHelmAudio`](Sources/BuilderHelmAudio). See each model card and [Audio Pipeline Release](Documentation/AudioPipelineRelease.md) for weight licenses, source attribution, and modification notices.
 
 <p align="center">
   <em>Speak. It transcribes. On the device.</em>

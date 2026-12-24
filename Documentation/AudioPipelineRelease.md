@@ -50,6 +50,15 @@ All measurements ran in isolated Release processes (`BenchBHA`, 2.7 MB binary) o
 |---|---|---:|---:|---:|---:|---:|---:|---:|
 | AMI ES2004a (17.5 min, 4 speakers) | ANE (`CPU_AND_NE`) | 0.05 s | **3.14 s** | **334× RT** | **24.37%** | **29.12%** | **4 / 4** | **110 MB** |
 
+Accuracy on the full AMI test set (0.8.1, 16 meetings, headset mix, automatic speaker count):
+
+| Scoring | DER | Missed | False alarm | Confusion | Correct speaker count |
+|---|---:|---:|---:|---:|---:|
+| No collar | **20.30%** | 13.21% | 3.00% | 4.10% | 15 / 16 |
+| 0.25 s collar | **12.62%** | 8.28% | 1.59% | 2.76% | 15 / 16 |
+
+DER is pooled over all meetings with overlapped speech scored, using `pyannote.metrics` 3.2.1 and the `only_words` references from [AMI-diarization-setup](https://github.com/BUTSpeechFIT/AMI-diarization-setup). ES2004a scores 22.24% / 13.27% under this protocol; the single-meeting figures in the table above come from an earlier run and are not comparable. Version 0.8.0 scores the same on this set: the 0.8.1 clustering fixes target cases AMI does not exercise.
+
 ### 3. Parakeet Realtime EOU 120M (`LiveCaptioner`)
 
 | Profile | Workload | Compute | Median Wall Time | Throughput | Median Chunk | p95 Chunk | `speech.wav` WER | Peak Footprint |

@@ -227,6 +227,18 @@ print(verbatim.text, cleaned.text)
 
 `CohereTranscribe` supports 14 languages (`ar`, `de`, `el`, `en`, `es`, `fr`, `it`, `ja`, `ko`, `nl`, `pl`, `pt`, `vi`, `zh`), both `.verbatim` and `.clean` dictation formatting, energy-based chunk stitching for recordings longer than 35 s, and an n-gram repetition guard. Cohere models can also be loaded directly through `SpeechRecognizer.load(.cohereTranscribe2Nano)` when you only need default auto-language verbatim transcription.
 
+### English dictation: Kanso-Speech-1
+
+```swift
+let kanso = try KansoSpeech(directory: folder) // a downloaded Kanso-Speech-1 folder
+try await kanso.prepare()
+
+let clean = try await kanso.transcribe(file: audioURL, mode: .clean)       // fillers and restarts removed
+let verbatim = try await kanso.transcribe(file: audioURL, mode: .verbatim) // word for word
+```
+
+`KansoSpeech` runs one shared encoder with a separate decoder for each mode. Loading fails if either decoder is missing, so Clean never falls back to the Verbatim weights. Kanso-Speech-1 is an internal beta for English, fine-tuned from Cohere Transcribe 2 Nano.
+
 ### Indian languages & code-switching: Indic-Transcribe Flex
 
 ```swift
@@ -387,6 +399,7 @@ Cancellation of an async load, download, or transcription throws `CancellationEr
 | `capabilities`, `supportedLanguages`, `keywordSpotterIfAvailable` | Inspect runtime outputs and language support |
 | `SpeechRecognizer.loadAudio(_:)` | Read any AVFoundation-supported file as 16 kHz mono `Float` samples |
 | `CohereTranscribe` | Cohere Transcribe 2 (Nano & 2.0) with `language:` / auto-detect and `.verbatim` / `.clean` modes |
+| `KansoSpeech` | Kanso-Speech-1 English dictation from a local folder, with separate `.verbatim` / `.clean` decoders |
 | `IndicTranscribeFlex` | Actor for local Indic-Transcribe Flex Core ML packages (27 languages, `.native`/`.mixed`/`.romanized`, `languageHints`) |
 | `SpeechDetector` | Silero VAD v6.2.1 offline file/sample detection, 256 ms streaming, probabilities, and speech extraction |
 | `OfflineDiarizer` & `SpeakerManager` | pyannote Community-1 offline diarization, 256-dim embeddings, and persistent speaker voiceprints |

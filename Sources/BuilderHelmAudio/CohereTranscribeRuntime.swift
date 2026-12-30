@@ -20,6 +20,7 @@ final class CohereTranscribeRuntime: AsrRuntime {
     /// Upper bound on tokens per audio second before a runaway loop is cut off.
     static let maxTokensPerAudioSecond = 16.0
     static let durationTokenHeadroom = 48
+    static let cleanDecoderName = "CleanDecoderINT8"
 
     let mode: DecodingMode = .tdt
     let capabilities: AsrCapabilities = .cohereTranscribe2
@@ -32,6 +33,8 @@ final class CohereTranscribeRuntime: AsrRuntime {
     private let decoder: MLModel?
     /// Stateful decoder: `prefill` caches cross-attention and runs the prompt, `step` runs one token.
     private let fast: CohereFastDecoder?
+    /// Second stateful decoder used only for `.clean`. Nil when one decoder serves both modes.
+    private let cleanFast: CohereFastDecoder?
     private let decoderLayers: Int
 
     // Scratch MLMultiArrays reused across calls on the recognizer's serial queue.
@@ -82,12 +85,21 @@ final class CohereTranscribeRuntime: AsrRuntime {
             // FP16 is fastest on the CPU, INT8 on the Neural Engine.
             let units = decoderComputeUnits ?? (decoderName.hasSuffix("FP16") && computeUnits == .cpuAndNeuralEngine ? .cpuOnly : computeUnits)
             self.fast = try CohereFastDecoder(url: decoderURL, computeUnits: units)
+            if Self.packageExists(Self.cleanDecoderName, in: directory) {
+                let cleanURL = try Self.compiledModelURL(
+                    directory: directory, packageName: Self.cleanDecoderName, cache: cache, manifestHashes: manifestHashes
+                )
+                self.cleanFast = try CohereFastDecoder(url: cleanURL, computeUnits: units)
+            } else {
+                self.cleanFast = nil
+            }
             self.decoder = nil
         } else {
             let decoderConfig = MLModelConfiguration()
             decoderConfig.computeUnits = decoderComputeUnits ?? computeUnits
             self.decoder = try MLModel(contentsOf: decoderURL, configuration: decoderConfig)
             self.fast = nil
+            self.cleanFast = nil
         }
 
         let layers = NSNumber(value: tokenizer.decoderLayers)
@@ -145,7 +157,9 @@ final class CohereTranscribeRuntime: AsrRuntime {
 
         for chunk in chunks {
             try cancellation.check()
-            let text = try transcribeChunk(chunk, prompt: prompt, cancellation: cancellation)
+            let text = try transcribeChunk(
+                chunk, prompt: prompt, fast: transcriptMode == .clean ? cleanFast ?? fast : fast, cancellation: cancellation
+            )
             if !text.isEmpty {
                 chunkTexts.append(text)
             }
@@ -159,6 +173,9 @@ final class CohereTranscribeRuntime: AsrRuntime {
         // Run one short silence clip through both encoder and decoder to trigger ANE specialization.
         let silence = [Float](repeating: 0, count: CohereMelFrontend.sampleRate)
         _ = try transcribe(samples: silence, language: "en", transcriptMode: .verbatim, cancellation: CancellationSignal())
+        if cleanFast != nil {
+            _ = try transcribe(samples: silence, language: "en", transcriptMode: .clean, cancellation: CancellationSignal())
+        }
     }
 
     // MARK: - Single-chunk inference
@@ -166,6 +183,7 @@ final class CohereTranscribeRuntime: AsrRuntime {
     private func transcribeChunk(
         _ chunk: ArraySlice<Float>,
         prompt: [Int32],
+        fast: CohereFastDecoder?,
         cancellation: CancellationSignal
     ) throws -> String {
         let (features, validFrames) = frontend.extractFeatures(samples: chunk, applyDither: true)
@@ -396,15 +414,15 @@ final class CohereTranscribeRuntime: AsrRuntime {
 
     // MARK: - Package resolution & content-hashed persistent .mlmodelc cache
 
+    static func packageExists(_ name: String, in directory: URL) -> Bool {
+        ["mlpackage", "mlmodelc"].contains {
+            FileManager.default.fileExists(atPath: directory.appendingPathComponent("\(name).\($0)").path)
+        }
+    }
+
     private static func resolvePackageName(in directory: URL, preferred: [String]) throws -> String {
-        let fm = FileManager.default
-        for name in preferred {
-            for ext in ["mlpackage", "mlmodelc"] {
-                let path = directory.appendingPathComponent("\(name).\(ext)").path
-                if fm.fileExists(atPath: path) {
-                    return name
-                }
-            }
+        if let name = preferred.first(where: { packageExists($0, in: directory) }) {
+            return name
         }
         throw BuilderHelmAudioError.modelLoadFailed(
             "Missing Cohere Core ML package in \(directory.lastPathComponent) (expected one of \(preferred.joined(separator: ", ")))"

@@ -28,7 +28,10 @@ final class CohereTranscribeRuntime: AsrRuntime {
     private let frontend = CohereMelFrontend()
     private let tokenizer: CohereTokenizer
     private let encoder: MLModel
-    private let decoder: MLModel
+    /// One-token decoder with host-managed caches. Nil when the package ships `FastDecoder`.
+    private let decoder: MLModel?
+    /// Stateful decoder: `prefill` caches cross-attention and runs the prompt, `step` runs one token.
+    private let fast: CohereFastDecoder?
     private let decoderLayers: Int
 
     // Scratch MLMultiArrays reused across calls on the recognizer's serial queue.
@@ -44,6 +47,7 @@ final class CohereTranscribeRuntime: AsrRuntime {
         directory: URL,
         model: AsrModel? = nil,
         computeUnits: MLComputeUnits = .cpuAndNeuralEngine,
+        decoderComputeUnits: MLComputeUnits? = nil,
         cache: URL
     ) throws {
         let tokenizer = try CohereTokenizer(directory: directory)
@@ -61,7 +65,7 @@ final class CohereTranscribeRuntime: AsrRuntime {
         )
         let decoderName = try Self.resolvePackageName(
             in: directory,
-            preferred: ["Decoder", "Transcribe2DecoderFP16", "NanoDecoderFP16"]
+            preferred: ["FastDecoderFP16", "FastDecoderINT8", "Decoder", "Transcribe2DecoderFP16", "NanoDecoderFP16"]
         )
 
         let encoderURL = try Self.compiledModelURL(
@@ -74,7 +78,17 @@ final class CohereTranscribeRuntime: AsrRuntime {
         let config = MLModelConfiguration()
         config.computeUnits = computeUnits
         self.encoder = try MLModel(contentsOf: encoderURL, configuration: config)
-        self.decoder = try MLModel(contentsOf: decoderURL, configuration: config)
+        if decoderName.hasPrefix("FastDecoder") {
+            // FP16 is fastest on the CPU, INT8 on the Neural Engine.
+            let units = decoderComputeUnits ?? (decoderName.hasSuffix("FP16") && computeUnits == .cpuAndNeuralEngine ? .cpuOnly : computeUnits)
+            self.fast = try CohereFastDecoder(url: decoderURL, computeUnits: units)
+            self.decoder = nil
+        } else {
+            let decoderConfig = MLModelConfiguration()
+            decoderConfig.computeUnits = decoderComputeUnits ?? computeUnits
+            self.decoder = try MLModel(contentsOf: decoderURL, configuration: decoderConfig)
+            self.fast = nil
+        }
 
         let layers = NSNumber(value: tokenizer.decoderLayers)
         self.inputFeaturesArray = try MLMultiArray(
@@ -184,6 +198,31 @@ final class CohereTranscribeRuntime: AsrRuntime {
         let validEncoderFrames = min(Self.encoderFrames, (validFrames + 7) / 8)
         guard validEncoderFrames >= 1 else { return "" }
         encoderLengthArray.dataPointer.assumingMemoryBound(to: Int32.self)[0] = Int32(validEncoderFrames)
+
+        if let fast {
+            let seconds = Double(chunk.count) / Double(CohereMelFrontend.sampleRate)
+            let budget = Self.maxNewTokens(promptCount: prompt.count, audioSeconds: seconds)
+            let limit = min(Self.cacheSlots - 1, prompt.count + budget)
+            var generated: [Int32] = []
+            generated.reserveCapacity(min(128, budget))
+            var next = try fast.prefill(prompt: prompt, encoderStates: encoderStates, encoderLength: encoderLengthArray)
+            // `position` is the slot whose logits produced `next`, matching the one-token loop below.
+            var position = prompt.count - 1
+            while next != tokenizer.eosTokenID {
+                generated.append(next)
+                if let repeated = Self.detectedLoop(in: generated) {
+                    let trimCount = repeated.period * (repeated.repeats - 1)
+                    if trimCount > 0 && trimCount < generated.count { generated.removeLast(trimCount) }
+                    break
+                }
+                position += 1
+                guard position < limit else { break }
+                if position & 7 == 0 { try cancellation.check() }
+                next = try fast.step(token: next, position: position)
+            }
+            return tokenizer.decode(generated, skipSpecialTokens: true).trimmingCharacters(in: .whitespacesAndNewlines)
+        }
+        guard let decoder else { throw BuilderHelmAudioError.modelLoadFailed("Cohere decoder is not loaded") }
 
         let cacheByteCount = decoderLayers * Self.kvHeads * Self.cacheSlots * Self.headSize * MemoryLayout<Float>.stride
         memset(keyCacheArray.dataPointer, 0, cacheByteCount)
@@ -454,6 +493,13 @@ final class CohereTranscribeRuntime: AsrRuntime {
                     hasher.update(data: chunk)
                     return true
                 }) {}
+            } else if size <= 512 << 20 {
+                // Hash decoder-sized weights fully: fine-tunes can differ only in the middle of the file.
+                while try autoreleasepool(invoking: { () throws -> Bool in
+                    guard let chunk = try handle.read(upToCount: 4 << 20), !chunk.isEmpty else { return false }
+                    hasher.update(data: chunk)
+                    return true
+                }) {}
             } else {
                 // Hash first 4 MB and last 4 MB of multi-GB weight files to keep warm launches instant.
                 if let head = try handle.read(upToCount: 4 << 20) { hasher.update(data: head) }
@@ -515,6 +561,7 @@ public final class CohereTranscribe: @unchecked Sendable {
         directory: URL,
         model: AsrModel? = nil,
         computeUnits: ComputeUnits = .neuralEngine,
+        decoderComputeUnits: ComputeUnits? = nil,
         compiledModelsDirectory: URL? = nil
     ) throws {
         if let model, model.architecture != .cohereTranscribe2 {
@@ -522,7 +569,7 @@ public final class CohereTranscribe: @unchecked Sendable {
         }
         self.model = model
         let cache = compiledModelsDirectory ?? ModelStore.defaultRoot.appendingPathComponent("CompiledModels", isDirectory: true)
-        self.runtime = try CohereTranscribeRuntime(directory: directory, model: model, computeUnits: computeUnits.coreML, cache: cache)
+        self.runtime = try CohereTranscribeRuntime(directory: directory, model: model, computeUnits: computeUnits.coreML, decoderComputeUnits: decoderComputeUnits?.coreML, cache: cache)
     }
 
     /// Runs a short warm-up pass so first-time Neural Engine compilation happens up front.

@@ -436,10 +436,13 @@ public final class ParakeetTdtCtc110M {
 
     /// Set includeCtcLogProbs to false for transcription without retaining CTC probabilities.
     /// Both transcripts, token times and ctcFrameCount remain available.
-    public func transcribe(_ samples: [Float], includeCtcLogProbs: Bool = true) throws -> ParakeetResult {
+    /// `checkCancellation` runs before each window, possibly on another thread, and stops the transcription by throwing.
+    public func transcribe(_ samples: [Float], includeCtcLogProbs: Bool = true,
+                           checkCancellation: () throws -> Void = {}) throws -> ParakeetResult {
         guard samples.allSatisfy(\.isFinite) else { throw ParakeetError.invalidAudio("PCM samples must be finite") }
         return try transcribeWindows(policySampleCount: samples.count, estimatedSampleCount: samples.count,
                                      includeCtcLogProbs: includeCtcLogProbs) { start, largest, stride in
+            try checkCancellation()
             guard start == 0 || start - stride + largest < samples.count else { return nil }
             return samples[start..<min(start + largest, samples.count)]
         }
@@ -447,13 +450,16 @@ public final class ParakeetTdtCtc110M {
 
     /// File transcription with bounded PCM storage; uses the same fixed-block converter as ParakeetAudio.read.
     /// Probes at most 60 seconds to select the duration policy exactly, then keeps only overlap/window PCM.
-    public func transcribe(file: URL, includeCtcLogProbs: Bool = false) throws -> ParakeetResult {
+    /// `checkCancellation` behaves as it does for samples.
+    public func transcribe(file: URL, includeCtcLogProbs: Bool = false,
+                           checkCancellation: () throws -> Void = {}) throws -> ParakeetResult {
         let reader = try ParakeetAudio.Reader(file)
         var prefetched = try reader.read(60 * config.sample_rate), offset = 0
         let policyCount = prefetched.count
         var window: [Float] = []
         return try transcribeWindows(policySampleCount: policyCount, estimatedSampleCount: reader.estimatedSampleCount,
                                      includeCtcLogProbs: includeCtcLogProbs) { start, largest, stride in
+            try checkCancellation()
             if start > 0 {
                 guard window.count == largest else { return nil }
                 window.removeFirst(stride)

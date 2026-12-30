@@ -26,14 +26,16 @@ final class Parakeet110MRuntime: AsrRuntime {
 
     func transcribe(file: URL, request: RuntimeRequest) throws -> RuntimeResult {
         try request.cancellation.check()
-        let result = try model.transcribe(file: file, includeCtcLogProbs: request.includeCtcLogProbabilities)
+        let result = try model.transcribe(file: file, includeCtcLogProbs: request.includeCtcLogProbabilities,
+                                          checkCancellation: request.cancellation.check)
         try request.cancellation.check()
         return try convert(result)
     }
 
     func transcribe(samples: [Float], request: RuntimeRequest) throws -> RuntimeResult {
         try request.cancellation.check()
-        let result = try model.transcribe(samples, includeCtcLogProbs: request.includeCtcLogProbabilities)
+        let result = try model.transcribe(samples, includeCtcLogProbs: request.includeCtcLogProbabilities,
+                                          checkCancellation: request.cancellation.check)
         try request.cancellation.check()
         return try convert(result)
     }

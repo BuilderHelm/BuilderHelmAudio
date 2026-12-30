@@ -1,7 +1,10 @@
 name: CI
 
 on:
+  # Pull requests already cover their own branches, so pushes only run on main. Without this filter,
+  # every push to a pull request runs the same macOS jobs twice.
   push:
+    branches: [main]
   pull_request:
   workflow_dispatch:
 

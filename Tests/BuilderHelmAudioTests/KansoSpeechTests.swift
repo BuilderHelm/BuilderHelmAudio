@@ -12,8 +12,11 @@ func kansoSpeechRefusesFolderWithMissingPackage(missing: String) throws {
             at: folder.appendingPathComponent("\(name).mlpackage"), withIntermediateDirectories: true
         )
     }
-    let error = #expect(throws: BuilderHelmAudioError.self) { try KansoSpeech(directory: folder) }
-    #expect(error?.errorDescription?.contains("missing \(missing))") == true)
+    #expect {
+        try KansoSpeech(directory: folder)
+    } throws: { error in
+        (error as? BuilderHelmAudioError)?.errorDescription?.contains("missing \(missing))") == true
+    }
 }
 
 /// Set `BHAUDIO_KANSO_DIR` to a Kanso-Speech-1 folder and `BHAUDIO_KANSO_CASES` to a JSON array of

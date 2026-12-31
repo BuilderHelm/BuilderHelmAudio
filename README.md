@@ -237,7 +237,7 @@ let clean = try await kanso.transcribe(file: audioURL, mode: .clean)       // fi
 let verbatim = try await kanso.transcribe(file: audioURL, mode: .verbatim) // word for word
 ```
 
-`KansoSpeech` runs one shared encoder with a separate decoder for each mode. Loading fails if either decoder is missing, so Clean never falls back to the Verbatim weights. Kanso-Speech-1 is an internal beta for English, fine-tuned from Cohere Transcribe 2 Nano. The model is not public yet, so there is no download for it.
+`KansoSpeech` runs one shared encoder with a separate decoder for each mode. Loading fails if either decoder is missing, so Clean never falls back to the Verbatim weights. [Kanso-Speech-1](https://huggingface.co/BuilderHelm/Kanso-Speech-1) is a public beta for English, fine-tuned from Cohere Transcribe 2 Nano. Download it with `hf download BuilderHelm/Kanso-Speech-1 --local-dir Kanso-Speech-1` and pass that folder to `KansoSpeech`.
 
 ### Indian languages & code-switching: Indic-Transcribe Flex
 
@@ -584,7 +584,7 @@ BuilderHelmAudio/
 
 ## Status
 
-- **0.9.0** — Added **`KansoSpeech`** for Kanso-Speech-1 English dictation from a local folder (the model is not public yet) and a faster stateful decoder for Cohere Nano packages that include one. Fixed `OfflineDiarizer` clustering: distinct speakers could be merged into one, the PLDA scale was applied twice, and overlapped speech shaped the speaker clusters. Cancelling a 110M transcription now stops at the next audio window. Corrected five model names in this README.
+- **0.9.0** — Added **`KansoSpeech`** for [Kanso-Speech-1](https://huggingface.co/BuilderHelm/Kanso-Speech-1) English dictation from a local folder and a faster stateful decoder for Cohere Nano packages that include one. Fixed `OfflineDiarizer` clustering: distinct speakers could be merged into one, the PLDA scale was applied twice, and overlapped speech shaped the speaker clusters. Cancelling a 110M transcription now stops at the next audio window. Corrected five model names in this README.
 - **0.8.0** — Added **Cadence Masubi V2** (`.cadenceMasubiV2Multilingual` INT8 658 MB and `.cadenceMasubiV2MultilingualFp16` 1.27 GB), BuilderHelm's second-generation 25-language fine-tune.
 - **0.7.0** — Added **Silero VAD v6.2.1** (`SpeechDetector`), **pyannote Community-1** (`OfflineDiarizer` + `SpeakerManager`), **NVIDIA Nemotron 3 Diarization** (`MeetingDiarizer` saved & streaming across 7 presets), **Parakeet Realtime EOU 120M** (`LiveCaptioner`), **Moondream Parakeet Ultra** (`.parakeetUltra` INT8 & FP16), **TDT PhraseBoost** (`boostedTranscript`), and compiled-model caching for `IndicTranscribeFlex`.
 - **0.6.0** — Added **Cohere Transcribe 2** (`.cohereTranscribe2Nano`, `.cohereTranscribe2`, and FP16 builds with `CohereTranscribe`, 14 languages, `verbatim`/`clean` modes) and the **Indic-Transcribe Flex** Core ML runtime (`IndicTranscribeFlex` + `bhaudio indic-transcribe`).

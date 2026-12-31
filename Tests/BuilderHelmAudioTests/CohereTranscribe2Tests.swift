@@ -73,8 +73,8 @@ import Testing
             try RuntimeSelection.resolve(model: model, mode: .ctc)
         }
     }
-    #expect(AsrModel.cohereTranscribe2Nano.totalBytes < 540_000_000)
-    #expect(AsrModel.cohereTranscribe2.totalBytes < 2_300_000_000)
+    #expect(AsrModel.cohereTranscribe2Nano.totalBytes < 440_000_000)
+    #expect(AsrModel.cohereTranscribe2.totalBytes < 2_120_000_000)
 }
 
 @Test func cohereTokenizerPromptsAndByteFallback() throws {

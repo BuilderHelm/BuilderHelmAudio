@@ -3,8 +3,12 @@ import Foundation
 
 /// Stateful Cohere decoder. Cross-attention keys/values and the self-attention cache live in one
 /// `MLState` shared by both functions. `prefill` overwrites every slot, so the state is safely reused.
+/// Packages with shorter windows name their functions after them, such as `prefill10` and `step10`.
 final class CohereFastDecoder {
     static let promptLength = 6
+
+    /// Tokens the self-attention cache holds, prompt included.
+    let slots: Int
 
     private let prefillModel: MLModel
     private let stepModel: MLModel
@@ -14,15 +18,22 @@ final class CohereFastDecoder {
     private let positionArray: MLMultiArray
     private var stepInputs: MLDictionaryFeatureProvider?
 
-    init(url: URL, computeUnits: MLComputeUnits) throws {
+    init(url: URL, computeUnits: MLComputeUnits, seconds: Int? = nil) throws {
         func load(_ function: String) throws -> MLModel {
             let config = MLModelConfiguration()
             config.computeUnits = computeUnits
             config.functionName = function
             return try MLModel(contentsOf: url, configuration: config)
         }
-        prefillModel = try load("prefill")
-        stepModel = try load("step")
+        let suffix = seconds.map(String.init) ?? ""
+        prefillModel = try load("prefill" + suffix)
+        stepModel = try load("step" + suffix)
+        // (1, heads, slots, head size)
+        let shape = stepModel.modelDescription.stateDescriptionsByName["self_key_0"]?.stateConstraint?.bufferShape ?? []
+        guard shape.count == 4, shape[2] > Self.promptLength else {
+            throw BuilderHelmAudioError.invalidModelConfiguration("FastDecoder has no usable self-attention cache")
+        }
+        slots = shape[2]
         state = prefillModel.makeState()
         promptArray = try MLMultiArray(shape: [1, NSNumber(value: Self.promptLength)], dataType: .int32)
         tokenArray = try MLMultiArray(shape: [1, 1], dataType: .int32)

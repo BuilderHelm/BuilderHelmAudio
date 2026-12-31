@@ -94,15 +94,15 @@ print(transcript.text)
 | **`.cadenceMasubiMultilingual`** | 25 European | First-generation Cadence Masubi (FP16) | TDT text + token/word times, alternatives, PhraseBoost | 1.27 GB | [Cadence-Masubi-Multilingual-CoreML](https://huggingface.co/BuilderHelm/Cadence-Masubi-Multilingual-CoreML) |
 | **`.parakeetUnifiedEnInt8`** | English | Punctuated English dictation (INT8 encoder, 5-window ladder) | RNN-T text + token/word times | 705 MB | [Parakeet-Unified-EN-0.6B-CoreML](https://huggingface.co/BuilderHelm/Parakeet-Unified-EN-0.6B-CoreML) |
 | **`.parakeetUnifiedEn`** | English | Parakeet Unified EN FP16 reference | RNN-T text + token/word times | 1.34 GB | [Parakeet-Unified-EN-0.6B-CoreML](https://huggingface.co/BuilderHelm/Parakeet-Unified-EN-0.6B-CoreML) |
-| **`.cohereTranscribe2Nano`** | 14 global | Compact multilingual + Japanese/Arabic/CJK (`verbatim` / `clean`, INT8) | Encoder-decoder text | 531 MB | [Cohere-Transcribe-2-Nano-CoreML](https://huggingface.co/BuilderHelm/Cohere-Transcribe-2-Nano-CoreML) |
+| **`.cohereTranscribe2Nano`** | 14 global | Compact multilingual + Japanese/Arabic/CJK (`verbatim` / `clean`, INT8) | Encoder-decoder text | 432 MB | [Cohere-Transcribe-2-Nano-CoreML](https://huggingface.co/BuilderHelm/Cohere-Transcribe-2-Nano-CoreML) |
 | **`.cohereTranscribe2NanoFp16`** | 14 global | Cohere Transcribe 2 Nano FP16 reference | Encoder-decoder text | 889 MB | [Cohere-Transcribe-2-Nano-CoreML](https://huggingface.co/BuilderHelm/Cohere-Transcribe-2-Nano-CoreML) |
-| **`.cohereTranscribe2`** | 14 global | Flagship 2.15B multilingual (`verbatim` / `clean`, INT8 encoder) | Encoder-decoder text | 2.29 GB | [Cohere-Transcribe-2-CoreML](https://huggingface.co/BuilderHelm/Cohere-Transcribe-2-CoreML) |
+| **`.cohereTranscribe2`** | 14 global | Flagship 2.15B multilingual (`verbatim` / `clean`, INT8 encoder) | Encoder-decoder text | 2.11 GB | [Cohere-Transcribe-2-CoreML](https://huggingface.co/BuilderHelm/Cohere-Transcribe-2-CoreML) |
 | **`.cohereTranscribe2Fp16`** | 14 global | Cohere Transcribe 2 (2.15B) FP16 reference | Encoder-decoder text | 4.26 GB | [Cohere-Transcribe-2-CoreML](https://huggingface.co/BuilderHelm/Cohere-Transcribe-2-CoreML) |
 
 - **Parakeet 110M** converts NVIDIA's [Parakeet-TDT-CTC-110M](https://huggingface.co/nvidia/parakeet-tdt_ctc-110m) with INT8 encoders.
 - **Parakeet V3 / Ultra / Cadence** share the 0.6B TDT runtime (`15 s` and `30 s` windows, NeMo-compatible word timestamps, ranked alternatives, and `PhraseBoost`). **Cadence Masubi V2** (`658 MB` per-channel INT8) is BuilderHelm's second-generation multilingual fine-tune continuing from Moondream's Parakeet Ultra; **Cadence Sae** (`542 MB` 6-bit) is BuilderHelm's English fine-tune for accented English and meetings.
 - **Parakeet Unified EN** converts NVIDIA's [parakeet-unified-en-0.6b](https://huggingface.co/nvidia/parakeet-unified-en-0.6b) offline RNN-T model with five shared-weight windows (5–30 s) and punctuation/capitalization.
-- **Cohere Transcribe 2 (Nano 450M & 2.0 2.15B)** supports 14 languages (`ar`, `de`, `el`, `en`, `es`, `fr`, `it`, `ja`, `ko`, `nl`, `pl`, `pt`, `vi`, `zh`) with auto-detection, `verbatim` and `clean` modes, 35 s encoder windows, and a 512-slot external-KV FP16 decoder.
+- **Cohere Transcribe 2 (Nano 450M & 2.0 2.15B)** supports 14 languages (`ar`, `de`, `el`, `en`, `es`, `fr`, `it`, `ja`, `ko`, `nl`, `pl`, `pt`, `vi`, `zh`) with auto-detection and two modes, `verbatim` and `clean`. The default builds run each clip in the smallest of three shared-weight windows (10, 20 or 35 s) with a stateful 6-bit decoder. The FP16 builds keep one 35 s window and a 512-slot external-KV decoder.
 - **Local-only runtimes:** `IndicTranscribeFlex` loads locally exported 27-language Indian speech packages (see [`Scripts/IndicTranscribeFlex`](Scripts/IndicTranscribeFlex/README.md)); `AsrModel.local` also exposes `.experimentalParakeetV3`, `.experimentalParakeetUnifiedEn`, and `.experimentalCohereTranscribe2` for custom local folders.
 
 ### Audio pipeline models (VAD, diarization & live captions)
@@ -130,7 +130,7 @@ https://github.com/BuilderHelm/BuilderHelmAudio
 
 ```swift
 dependencies: [
-    .package(url: "https://github.com/BuilderHelm/BuilderHelmAudio", from: "0.9.0"),
+    .package(url: "https://github.com/BuilderHelm/BuilderHelmAudio", from: "0.10.0"),
 ],
 targets: [
     .target(name: "MyApp", dependencies: ["BuilderHelmAudio"]),
@@ -227,6 +227,8 @@ print(verbatim.text, cleaned.text)
 
 `CohereTranscribe` supports 14 languages (`ar`, `de`, `el`, `en`, `es`, `fr`, `it`, `ja`, `ko`, `nl`, `pl`, `pt`, `vi`, `zh`), both `.verbatim` and `.clean` dictation formatting, energy-based chunk stitching for recordings longer than 35 s, and an n-gram repetition guard. Cohere models can also be loaded directly through `SpeechRecognizer.load(.cohereTranscribe2Nano)` when you only need default auto-language verbatim transcription.
 
+The default builds pick the smallest window (10, 20 or 35 s) that holds each clip, which makes them about 4× faster than before on clips up to 20 seconds. `prepare()` returns once the 35 s window is ready, and the shorter ones finish loading in the background. The first launch after a download has to prepare each window for the Neural Engine. On an M5, the 35 s window took 23 s for Nano and 55 s for 2.0, and the shorter ones another 40 s and 2 minutes. Clips are transcribed meanwhile, just more slowly, and later launches take 1–2 s. Use `prepare(allWindows: true)` to wait for every window, for example before a benchmark. macOS keeps a prepared copy of each one, so check for free space first: about 2 GB in total for Nano and 11 GB for 2.0.
+
 ### English dictation: Kanso-Speech-1
 
 ```swift
@@ -237,7 +239,7 @@ let clean = try await kanso.transcribe(file: audioURL, mode: .clean)       // fi
 let verbatim = try await kanso.transcribe(file: audioURL, mode: .verbatim) // word for word
 ```
 
-`KansoSpeech` runs one shared encoder with a separate decoder for each mode. Loading fails if either decoder is missing, so Clean never falls back to the Verbatim weights. [Kanso-Speech-1](https://huggingface.co/BuilderHelm/Kanso-Speech-1) is a public beta for English, fine-tuned from Cohere Transcribe 2 Nano. Download it with `hf download BuilderHelm/Kanso-Speech-1 --local-dir Kanso-Speech-1` and pass that folder to `KansoSpeech`.
+`KansoSpeech` runs one shared encoder with a separate decoder for each mode. Loading fails if either decoder is missing, so Clean never falls back to the Verbatim weights. [Kanso-Speech-1](https://huggingface.co/BuilderHelm/Kanso-Speech-1) is a public beta for English, fine-tuned from Cohere Transcribe 2 Nano. Download it with `hf download BuilderHelm/Kanso-Speech-1 --local-dir Kanso-Speech-1` and pass that folder to `KansoSpeech`. It uses the same three windows as Cohere Transcribe 2, and `prepare(allWindows:)` works the same way.
 
 ### Indian languages & code-switching: Indic-Transcribe Flex
 
@@ -584,6 +586,7 @@ BuilderHelmAudio/
 
 ## Status
 
+- **0.10.0** — **Cohere Transcribe 2, 2 Nano and Kanso-Speech-1 are 2–4× faster on short clips.** Median time for a FLEURS English clip on Apple M5: Nano 220 → 53 ms, 2.0 470 → 108 ms, Kanso-Speech-1 119 → 53 ms, with no significant change in English word error rate. The default models now carry 10, 20 and 35 s windows that share one set of weights, and a stateful 6-bit decoder. Downloads are smaller (Nano 531 → 432 MB, 2.0 2.29 → 2.11 GB), but macOS keeps a prepared copy of each window, so 2.0 now takes about 11 GB of disk space in total instead of 4.6 GB. Added `prepare(allWindows:)`. Kanso-Speech-1 users need to download the model folder again.
 - **0.9.0** — Added **`KansoSpeech`** for [Kanso-Speech-1](https://huggingface.co/BuilderHelm/Kanso-Speech-1) English dictation from a local folder and a faster stateful decoder for Cohere Nano packages that include one. Fixed `OfflineDiarizer` clustering: distinct speakers could be merged into one, the PLDA scale was applied twice, and overlapped speech shaped the speaker clusters. Cancelling a 110M transcription now stops at the next audio window. Corrected five model names in this README.
 - **0.8.0** — Added **Cadence Masubi V2** (`.cadenceMasubiV2Multilingual` INT8 658 MB and `.cadenceMasubiV2MultilingualFp16` 1.27 GB), BuilderHelm's second-generation 25-language fine-tune.
 - **0.7.0** — Added **Silero VAD v6.2.1** (`SpeechDetector`), **pyannote Community-1** (`OfflineDiarizer` + `SpeakerManager`), **NVIDIA Nemotron 3 Diarization** (`MeetingDiarizer` saved & streaming across 7 presets), **Parakeet Realtime EOU 120M** (`LiveCaptioner`), **Moondream Parakeet Ultra** (`.parakeetUltra` INT8 & FP16), **TDT PhraseBoost** (`boostedTranscript`), and compiled-model caching for `IndicTranscribeFlex`.

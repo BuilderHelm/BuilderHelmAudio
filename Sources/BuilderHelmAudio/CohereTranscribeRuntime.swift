@@ -6,9 +6,10 @@ import ParakeetRuntime
 
 /// Core ML runtime for Cohere Transcribe 2 (Nano 450M and 2.0 2.15B).
 ///
-/// Runs the 128-mel 16 kHz frontend in Swift/Accelerate, the fixed 35-second encoder on Core ML
-/// (Neural Engine for INT8), and the 512-slot external-KV autoregressive FP16 decoder with an
-/// n-gram repetition guard and energy-based chunk stitching for audio longer than 35 seconds.
+/// Runs the 128-mel 16 kHz frontend in Swift/Accelerate, the 35-second encoder on Core ML
+/// (Neural Engine for INT8), and an autoregressive decoder with an n-gram repetition guard and
+/// energy-based chunk stitching for audio longer than 35 seconds. Packages that also ship shorter
+/// windows run each clip in the smallest one that fits (see `CohereShortWindows`).
 final class CohereTranscribeRuntime: AsrRuntime {
     static let windowFrames = CohereMelFrontend.windowFrames // 3500
     static let melBins = CohereMelFrontend.melBins // 128
@@ -36,6 +37,8 @@ final class CohereTranscribeRuntime: AsrRuntime {
     /// Second stateful decoder used only for `.clean`. Nil when one decoder serves both modes.
     private let cleanFast: CohereFastDecoder?
     private let decoderLayers: Int
+    /// Shorter windows, loaded in the background. Nil when the package has only the 35 s window.
+    private let shortWindows: CohereShortWindows?
 
     // Scratch MLMultiArrays reused across calls on the recognizer's serial queue.
     private let inputFeaturesArray: MLMultiArray
@@ -68,7 +71,7 @@ final class CohereTranscribeRuntime: AsrRuntime {
         )
         let decoderName = try Self.resolvePackageName(
             in: directory,
-            preferred: ["FastDecoderFP16", "FastDecoderINT8", "Decoder", "Transcribe2DecoderFP16", "NanoDecoderFP16"]
+            preferred: ["FastDecoderFP16", "FastDecoderINT8", "FastDecoder6Bit", "Decoder", "Transcribe2DecoderFP16", "NanoDecoderFP16"]
         )
 
         let encoderURL = try Self.compiledModelURL(
@@ -81,19 +84,29 @@ final class CohereTranscribeRuntime: AsrRuntime {
         let config = MLModelConfiguration()
         config.computeUnits = computeUnits
         self.encoder = try MLModel(contentsOf: encoderURL, configuration: config)
+        var shortWindows: CohereShortWindows?
         if decoderName.hasPrefix("FastDecoder") {
-            // FP16 is fastest on the CPU, INT8 on the Neural Engine.
+            // FP16 is fastest on the CPU, INT8 and 6-bit on the Neural Engine.
             let units = decoderComputeUnits ?? (decoderName.hasSuffix("FP16") && computeUnits == .cpuAndNeuralEngine ? .cpuOnly : computeUnits)
             self.fast = try CohereFastDecoder(url: decoderURL, computeUnits: units)
+            var cleanURL: URL?
             if Self.packageExists(Self.cleanDecoderName, in: directory) {
-                let cleanURL = try Self.compiledModelURL(
+                let url = try Self.compiledModelURL(
                     directory: directory, packageName: Self.cleanDecoderName, cache: cache, manifestHashes: manifestHashes
                 )
-                self.cleanFast = try CohereFastDecoder(url: cleanURL, computeUnits: units)
+                self.cleanFast = try CohereFastDecoder(url: url, computeUnits: units)
+                cleanURL = url
             } else {
                 self.cleanFast = nil
             }
             self.decoder = nil
+            let seconds = CohereShortWindows.seconds(in: encoder.modelDescription)
+            if !seconds.isEmpty {
+                shortWindows = CohereShortWindows(
+                    seconds: seconds, encoder: encoderURL, verbatim: decoderURL, clean: cleanURL,
+                    encoderUnits: computeUnits, decoderUnits: units
+                )
+            }
         } else {
             let decoderConfig = MLModelConfiguration()
             decoderConfig.computeUnits = decoderComputeUnits ?? computeUnits
@@ -101,6 +114,7 @@ final class CohereTranscribeRuntime: AsrRuntime {
             self.fast = nil
             self.cleanFast = nil
         }
+        self.shortWindows = shortWindows
 
         let layers = NSNumber(value: tokenizer.decoderLayers)
         self.inputFeaturesArray = try MLMultiArray(
@@ -158,24 +172,29 @@ final class CohereTranscribeRuntime: AsrRuntime {
         for chunk in chunks {
             try cancellation.check()
             let text = try transcribeChunk(
-                chunk, prompt: prompt, fast: transcriptMode == .clean ? cleanFast ?? fast : fast, cancellation: cancellation
+                chunk, prompt: prompt, mode: transcriptMode, cancellation: cancellation
             )
             if !text.isEmpty {
                 chunkTexts.append(text)
             }
         }
 
+        // After the first result, so background compilation never delays it.
+        shortWindows?.start()
+
         let combined = Self.joinChunkTexts(chunkTexts, language: language)
         return RuntimeResult(text: combined, ctcText: nil, tokens: [], ctcLogProbabilities: nil)
     }
 
-    func warmUp() throws {
+    /// Warms the 35 s window, and with `allWindows` also waits for the shorter ones. Throws if one failed to load.
+    func warmUp(allWindows: Bool = false) throws {
         // Run one short silence clip through both encoder and decoder to trigger ANE specialization.
         let silence = [Float](repeating: 0, count: CohereMelFrontend.sampleRate)
         _ = try transcribe(samples: silence, language: "en", transcriptMode: .verbatim, cancellation: CancellationSignal())
         if cleanFast != nil {
             _ = try transcribe(samples: silence, language: "en", transcriptMode: .clean, cancellation: CancellationSignal())
         }
+        if allWindows { try shortWindows?.wait() }
     }
 
     // MARK: - Single-chunk inference
@@ -183,14 +202,21 @@ final class CohereTranscribeRuntime: AsrRuntime {
     private func transcribeChunk(
         _ chunk: ArraySlice<Float>,
         prompt: [Int32],
-        fast: CohereFastDecoder?,
+        mode: CohereTranscriptMode,
         cancellation: CancellationSignal
     ) throws -> String {
         let (features, validFrames) = frontend.extractFeatures(samples: chunk, applyDither: true)
         guard validFrames > 0 else { return "" }
 
-        // 1. Copy mel features into (1, 3500, 128) zero-padded buffer.
-        let totalFloats = Self.windowFrames * Self.melBins
+        // The smallest loaded window that holds the clip, else the 35 s one.
+        let window = shortWindows?.smallest(holding: validFrames)
+        let encoder = window?.encoder ?? encoder
+        let inputFeaturesArray = window?.input ?? inputFeaturesArray
+        let verbatim = window?.verbatim ?? fast, clean = window.map { $0.clean ?? $0.verbatim } ?? cleanFast ?? fast
+        let fast = mode == .clean ? clean : verbatim
+
+        // 1. Copy mel features into the window's (1, frames, 128) zero-padded buffer.
+        let totalFloats = (window?.frames ?? Self.windowFrames) * Self.melBins
         let featPtr = inputFeaturesArray.dataPointer.assumingMemoryBound(to: Float.self)
         let copyCount = min(features.count, totalFloats)
         features.withUnsafeBufferPointer { src in
@@ -220,7 +246,7 @@ final class CohereTranscribeRuntime: AsrRuntime {
         if let fast {
             let seconds = Double(chunk.count) / Double(CohereMelFrontend.sampleRate)
             let budget = Self.maxNewTokens(promptCount: prompt.count, audioSeconds: seconds)
-            let limit = min(Self.cacheSlots - 1, prompt.count + budget)
+            let limit = min(fast.slots - 1, prompt.count + budget)
             var generated: [Int32] = []
             generated.reserveCapacity(min(128, budget))
             var next = try fast.prefill(prompt: prompt, encoderStates: encoderStates, encoderLength: encoderLengthArray)
@@ -591,11 +617,16 @@ public final class CohereTranscribe: @unchecked Sendable {
     }
 
     /// Runs a short warm-up pass so first-time Neural Engine compilation happens up front.
+    ///
+    /// Models with shorter windows can transcribe as soon as this returns, and get faster on clips up to
+    /// 20 seconds once those windows finish loading in the background. The first launch after a download
+    /// can take a few minutes for that; later launches 1–2 seconds. Pass `allWindows: true` to wait
+    /// for them, for example before a benchmark.
     @discardableResult
-    public func prepare() async throws -> Double {
+    public func prepare(allWindows: Bool = false) async throws -> Double {
         try await runOnQueue(queue) { _ in
             let start = DispatchTime.now().uptimeNanoseconds
-            try self.runtime.warmUp()
+            try self.runtime.warmUp(allWindows: allWindows)
             return Double(DispatchTime.now().uptimeNanoseconds - start) / 1e9
         }
     }

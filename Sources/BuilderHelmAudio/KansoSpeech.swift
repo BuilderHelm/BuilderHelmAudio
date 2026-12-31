@@ -34,9 +34,11 @@ public final class KansoSpeech: Sendable {
     }
 
     /// Warms up both decoders so the first real transcription is fast. Returns the seconds it took.
+    ///
+    /// Shorter, faster windows keep loading in the background; `allWindows: true` waits for them.
     @discardableResult
-    public func prepare() async throws -> Double {
-        try await recognizer.prepare()
+    public func prepare(allWindows: Bool = false) async throws -> Double {
+        try await recognizer.prepare(allWindows: allWindows)
     }
 
     /// Transcribes an English audio file (converted to 16 kHz mono).

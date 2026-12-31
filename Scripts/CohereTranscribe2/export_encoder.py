@@ -1,4 +1,4 @@
-"""Export the fixed-window Cohere Transcribe 2.0 encoder and decoder-width projection."""
+"""Export one fixed window of the Cohere Transcribe 2.0 encoder and decoder-width projection."""
 
 import argparse
 import gc
@@ -69,7 +69,12 @@ def main():
     parser.add_argument("snapshot", type=Path)
     parser.add_argument("output", type=Path)
     parser.add_argument("--precision", choices=("fp32", "fp16"), default="fp32")
+    parser.add_argument("--seconds", type=int, default=35, help="Window length. Shorter windows are faster on short clips.")
     args = parser.parse_args()
+    if not 1 <= args.seconds <= 35:
+        parser.error("--seconds must be between 1 and 35.")
+    global WINDOW_FRAMES
+    WINDOW_FRAMES = args.seconds * 100
     if args.output.exists() or args.output.suffix != ".mlpackage":
         parser.error("Output must be a new .mlpackage path.")
 
@@ -86,8 +91,9 @@ def main():
     with torch.inference_mode():
         torch.manual_seed(0)
         batch = processor.apply_transcription_request(waveform, language="en")
-        features = batch["input_features"]
-        mask = batch["attention_mask"]
+        # A fixture longer than a short window is cut to fit; both encoders see the same frames.
+        features = batch["input_features"][:, :WINDOW_FRAMES]
+        mask = batch["attention_mask"][:, :WINDOW_FRAMES]
         features = F.pad(features, (0, 0, 0, WINDOW_FRAMES - features.shape[1]))
         mask = F.pad(mask, (0, WINDOW_FRAMES - mask.shape[1]))
         length = mask.sum(-1).to(torch.int32)

@@ -46,8 +46,8 @@ jobs:
 
           last=0
           while true; do
-            info=$(api "repos/$REPO/actions/runs/$RUN_ID" --jq '[.status, .conclusion // "none", .run_attempt, .workflow_id, .head_branch] | @tsv')
-            IFS=$'\t' read -r status conclusion attempt workflow branch <<< "$info"
+            info=$(api "repos/$REPO/actions/runs/$RUN_ID" --jq '[.status, .conclusion // "none", .run_attempt, .workflow_id, .head_branch, .event] | @tsv')
+            IFS=$'\t' read -r status conclusion attempt workflow branch event <<< "$info"
 
             if [[ "$status" != "completed" || "$attempt" == "$last" ]]; then
               sleep 60
@@ -58,11 +58,13 @@ jobs:
               exit 0
             fi
 
-            # Rerunning an old run would cancel the newer one, because they share a concurrency group.
-            newest=$(api --method GET "repos/$REPO/actions/workflows/$workflow/runs" -f branch="$branch" -F per_page=1 --jq '.workflow_runs[0].id')
-            if [[ "$newest" != "$RUN_ID" ]]; then
-              echo "Run $newest is newer. Not retrying this one."
-              exit 0
+            # In a pull request, rerunning an old run would cancel the newer one: they share a concurrency group.
+            if [[ "$event" == "pull_request" ]]; then
+              newest=$(api --method GET "repos/$REPO/actions/workflows/$workflow/runs" -f branch="$branch" -f event="$event" -F per_page=1 --jq '.workflow_runs[0].id')
+              if [[ "$newest" != "$RUN_ID" ]]; then
+                echo "Run $newest is newer. Not retrying this one."
+                exit 0
+              fi
             fi
 
             jobs=$(api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | .id')

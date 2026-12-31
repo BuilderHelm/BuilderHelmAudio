@@ -670,13 +670,13 @@ public struct AsrModel: Sendable, Hashable, CustomStringConvertible {
         architecture: .parakeetUnifiedEn, supportedLanguages: ["en"],
         capabilities: .parakeetUnifiedRnnt, ctcConfiguration: nil, files: [])
 
-    /// Cohere Transcribe 2 Nano (450M) with a weight-only per-channel INT8 encoder and shared FP16 decoder.
+    /// Cohere Transcribe 2 Nano (450M) with a weight-only per-channel INT8 encoder and stateful 6-bit decoder.
     /// Offline multilingual speech recognition across 14 languages (default build for Apple Silicon).
     public static let cohereTranscribe2Nano = AsrModel(
         id: "cohere-transcribe-2-nano",
         repository: "BuilderHelm/Cohere-Transcribe-2-Nano-CoreML",
         version: "1.1.0",
-        revision: "82f810708f15556bb2842cf4813457465e2d44eb",
+        revision: "2a7e106867cc7184618a7aa6f94e48871f388e9c",
         architecture: .cohereTranscribe2,
         supportedLanguages: CohereTokenizer.supportedLanguages,
         capabilities: .cohereTranscribe2, ctcConfiguration: nil,
@@ -751,12 +751,12 @@ public struct AsrModel: Sendable, Hashable, CustomStringConvertible {
         variant: "fp16")
 
     /// Cohere Transcribe 2 (2.15B) with a weight-only per-channel INT8 encoder (1.98 GB, fits Apple Neural Engine)
-    /// and shared 8-layer FP16 decoder. Offline multilingual speech recognition across 14 languages (default build).
+    /// and stateful 8-layer 6-bit decoder. Offline multilingual speech recognition across 14 languages (default build).
     public static let cohereTranscribe2 = AsrModel(
         id: "cohere-transcribe-2",
         repository: "BuilderHelm/Cohere-Transcribe-2-CoreML",
         version: "1.1.0",
-        revision: "741a99bb4e85c314c70edcfb00e08119703b83ff",
+        revision: "8e89b80e71ee342f55b2aaa65d20167129954d80",
         architecture: .cohereTranscribe2,
         supportedLanguages: CohereTokenizer.supportedLanguages,
         capabilities: .cohereTranscribe2, ctcConfiguration: nil,

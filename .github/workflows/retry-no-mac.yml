@@ -1,0 +1,91 @@
+name: Retry when no Mac was free
+
+# GitHub cancels a job after about 15 minutes if it cannot assign a Mac. This reruns those jobs, on
+# Linux, until they get one. Runs with any other kind of failure are left alone.
+on:
+  workflow_run:
+    workflows: ["CI", "Real-model integration", "Cohere Transcribe 2 promotion gate"]
+    types: [completed]
+
+permissions:
+  actions: write
+  checks: read
+
+concurrency:
+  group: retry-no-mac-${{ github.event.workflow_run.id }}
+
+jobs:
+  retry:
+    name: Rerun jobs that never got a Mac
+    if: ${{ github.event.workflow_run.conclusion == 'failure' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 240
+    steps:
+      # One job loops instead of relying on each rerun to trigger this workflow again.
+      # It never checks out or runs code from the pull request.
+      - name: Rerun until a Mac is assigned
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REPO: ${{ github.repository }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          MAX_ATTEMPTS: "12"
+        run: |
+          set -euo pipefail
+
+          api() {
+            local try out
+            for try in 1 2 3 4 5; do
+              if out=$(gh api "$@"); then
+                printf '%s\n' "$out"
+                return 0
+              fi
+              sleep $((try * 5))
+            done
+            return 1
+          }
+
+          last=0
+          while true; do
+            info=$(api "repos/$REPO/actions/runs/$RUN_ID" --jq '[.status, .conclusion // "none", .run_attempt, .workflow_id, .head_branch] | @tsv')
+            IFS=$'\t' read -r status conclusion attempt workflow branch <<< "$info"
+
+            if [[ "$status" != "completed" || "$attempt" == "$last" ]]; then
+              sleep 60
+              continue
+            fi
+            if [[ "$conclusion" != "failure" ]]; then
+              echo "Attempt $attempt finished: $conclusion. Nothing to retry."
+              exit 0
+            fi
+
+            # Rerunning an old run would cancel the newer one, because they share a concurrency group.
+            newest=$(api --method GET "repos/$REPO/actions/workflows/$workflow/runs" -f branch="$branch" -F per_page=1 --jq '.workflow_runs[0].id')
+            if [[ "$newest" != "$RUN_ID" ]]; then
+              echo "Run $newest is newer. Not retrying this one."
+              exit 0
+            fi
+
+            jobs=$(api "repos/$REPO/actions/runs/$RUN_ID/jobs?per_page=100" --jq '.jobs[] | select(.conclusion != "success" and .conclusion != "skipped") | .id')
+            if [[ -z "$jobs" ]]; then
+              echo "No failed jobs found. Leaving the failure visible."
+              exit 0
+            fi
+            for job in $jobs; do
+              missed=$(api "repos/$REPO/check-runs/$job/annotations" --jq 'any(.[]; .message | contains("was not acquired by Runner"))')
+              if [[ "$missed" != "true" ]]; then
+                echo "Job $job failed for another reason. Leaving the failure visible."
+                exit 0
+              fi
+            done
+
+            if (( attempt >= MAX_ATTEMPTS )); then
+              echo "::warning::No Mac was free in $attempt attempts. Rerun the failed jobs later."
+              exit 0
+            fi
+            echo "Attempt $attempt never got a Mac. Rerunning only the jobs that missed."
+            # On an error, check the run again: GitHub may have accepted the request anyway.
+            if gh api --method POST "repos/$REPO/actions/runs/$RUN_ID/rerun-failed-jobs" > /dev/null; then
+              last=$attempt
+            fi
+            sleep 30
+          done
